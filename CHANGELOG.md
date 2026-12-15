@@ -8,6 +8,10 @@ versions marked *Prerelease* are test builds.
 
 ## [Unreleased]
 
+## [1.1.0] - 2026-12-15
+
+Arched covers for series and folders, Rakuyomi's covers, and fixes from your reports.
+
 ### Fixed
 
 - **Folders and series in the library have arched covers** like the books; the front cover's square corners showed over the sheets behind it.
