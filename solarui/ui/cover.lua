@@ -110,8 +110,8 @@ end
 
 -- Everything the tile's picture depends on, as one text.
 function Cover:key()
-    local has = self.path and Cover.style() ~= "card" and Covers.get(self.path, self:imageSize()) and 1 or 0
-    return table.concat({ self.path or "", self.title or "", self.author or "", self.w, self.h, Cover.style(), Cover.cardArt(), Cover.effect(), tostring(self.badge),
+    local has = Cover.style() ~= "card" and self:picture() and 1 or 0
+    return table.concat({ self.image or self.path or "", self.title or "", self.author or "", self.w, self.h, Cover.style(), Cover.cardArt(), Cover.effect(), tostring(self.badge),
         tostring(self.badge_on), tostring(self.folder), tostring(self.stack), tostring(self.count), has, Covers.generation(),
         tostring(Covers.stretch()) }, "|")
 end
@@ -120,6 +120,12 @@ end
 function Cover:imageSize()
     local stroke = Theme.get().size.stroke
     return self.w - 2 * stroke, self.h - 2 * stroke
+end
+
+-- The cover picture at the tile's size, or nil: the book's, or the image file `image`.
+function Cover:picture()
+    if self.image then return Covers.file(self.image, self:imageSize()) end
+    return self.path and Covers.get(self.path, self:imageSize()) or nil
 end
 
 -- Draw the tile from its kept picture.
@@ -152,8 +158,14 @@ function Cover:compose(buf)
     border(buf, "cover_sheet", off, off, fw, fh)
     -- the front cover
     self.w, self.h = fw, fh
-    self:drawFace(buf, 0, 2 * off)
-    self:drawFolderStrip(buf, 0, 2 * off, th)
+    -- (cut to its own arch first: drawn straight on, its square corners would show over the sheets)
+    local front = Cutout.make(fw, fh, "cover_shape", function(bb)
+        self:drawFace(bb, 0, 0)
+        self:drawFolderStrip(bb, 0, 0, th)
+        return { { 0, 0, fw, fh } }
+    end)
+    Art.blend(buf, front, 0, 2 * off)
+    front:free()
     self.w, self.h = w, h
     return { { 2 * off, 0, fw, fh }, { off, off, fw, fh }, { 0, 2 * off, fw, fh } }
 end
@@ -178,8 +190,8 @@ function Cover:drawFace(bb, x, y)
     Paint.fill(bb, x, y, w, h, th.c.bg)
     local drawn = false
     local style = Cover.style()
-    if self.path and style ~= "card" then
-        local img = Covers.get(self.path, self:imageSize())
+    if style ~= "card" then
+        local img = self:picture()
         if img then
             local iw, ih = img:getWidth(), img:getHeight()
             local ix, iy = x + math.floor((w - iw) / 2), y + math.floor((h - ih) / 2)

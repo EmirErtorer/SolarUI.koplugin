@@ -26,9 +26,22 @@ function Cutout.unit()
     return Theme.px(100) / 178
 end
 
--- The kept w x h picture named `key`, made on first use: `paint(buf)` paints
--- it and returns the boxes { { x, y, w, h }, ... } where drawing `shape`
--- lets it show.
+-- A new w x h picture: `paint(buf)` paints it and returns the boxes
+-- { { x, y, w, h }, ... } where drawing `shape` lets it show. The caller frees it.
+function Cutout.make(w, h, shape, paint)
+    local bb = Blitbuffer.new(w, h, Blitbuffer.TYPE_BBRGB32)
+    local boxes = paint(bb)
+    Alpha.clear(bb)
+    local k = Cutout.unit()
+    for _i, b in ipairs(boxes) do
+        local s, dx, dy = Art.sprite(shape, b[3], b[4], b[3] / k, b[4] / k)
+        if s then Alpha.show(bb, s, b[1] + dx, b[2] + dy) end
+    end
+    return bb
+end
+
+-- The kept w x h picture named `key`, made on first use (see
+-- Cutout.make for `shape` and `paint`).
 function Cutout.get(key, w, h, shape, paint)
     local v = Theme.get().version
     if v ~= version then
@@ -37,14 +50,7 @@ function Cutout.get(key, w, h, shape, paint)
     end
     local bb = kept[key]
     if bb then return bb end
-    bb = Blitbuffer.new(w, h, Blitbuffer.TYPE_BBRGB32)
-    local boxes = paint(bb)
-    Alpha.clear(bb)
-    local k = Cutout.unit()
-    for _i, b in ipairs(boxes) do
-        local s, dx, dy = Art.sprite(shape, b[3], b[4], b[3] / k, b[4] / k)
-        if s then Alpha.show(bb, s, b[1] + dx, b[2] + dy) end
-    end
+    bb = Cutout.make(w, h, shape, paint)
     kept[key] = bb
     order[#order + 1] = key
     if #order > MAX then
