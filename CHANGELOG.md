@@ -8,9 +8,13 @@ versions marked *Prerelease* are test builds.
 
 ## [Unreleased]
 
+## [1.1.1] - 2026-12-25
+
+KOReader's text editor works again, search windows take taps with the keyboard open, and search results are clean.
+
 ### Fixed
 
-- **The keyboard did nothing in KOReader's text editor**, HIDE included: the editor lay over it and took every tap.
+- **The keyboard did nothing in KOReader's text editor**, Hide included: the editor lay over it and took every tap.
 - **Save and Reset stayed grey in the text editor** after an edit, and the line number button was blank.
 - **Windows with check boxes ignored taps while the keyboard was open**, such as the search in a book or the editor's Find.
 - **Search results showed boxes** at the start of each line and around the found word. The found word is bold now.
