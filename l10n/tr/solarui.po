@@ -23,6 +23,10 @@ msgstr "Başlangıç: %1"
 msgid "SolarUI home"
 msgstr "SolarUI ana sayfa"
 
+#: main.lua solarui/app.lua
+msgid "Something went wrong; see crash.log"
+msgstr "Bir şeyler ters gitti; crash.log dosyasına bak"
+
 #: main.lua
 msgid "Annotate this book"
 msgstr "Bu kitaba not al"
@@ -248,10 +252,6 @@ msgstr "Geçmiş"
 #: solarui/app.lua solarui/menu.lua solarui/screens/settings.lua solarui/ui/launcher.lua
 msgid "Settings"
 msgstr "Ayarlar"
-
-#: solarui/app.lua
-msgid "Something went wrong; see crash.log"
-msgstr "Bir şeyler ters gitti; crash.log dosyasına bak"
 
 #: solarui/app.lua
 msgid "%s has something to tell you."
@@ -3976,6 +3976,18 @@ msgstr[0] "%s · bu ay %d sayfa"
 msgstr[1] "%s · bu ay %d sayfa"
 
 #: solarui/screens/log/goal.lua
+msgid "This book is no longer on the device, but it still counts as finished."
+msgstr "Bu kitap artık cihazda değil ama hâlâ bitirilmiş sayılıyor."
+
+#: solarui/screens/log/goal.lua
+msgid "Stop counting it"
+msgstr "Artık sayma"
+
+#: solarui/screens/log/goal.lua solarui/screens/trash.lua
+msgid "Keep"
+msgstr "Sakla"
+
+#: solarui/screens/log/goal.lua
 msgid "%d"
 msgstr "%d"
 
@@ -4788,10 +4800,6 @@ msgstr "Kalıcı olarak sil"
 #: solarui/screens/trash.lua solarui/ui/dialog.lua
 msgid "Attention"
 msgstr "Dikkat"
-
-#: solarui/screens/trash.lua
-msgid "Keep"
-msgstr "Sakla"
 
 #: solarui/screens/trash.lua
 msgid "It goes for good, with its reading data. This cannot be undone."

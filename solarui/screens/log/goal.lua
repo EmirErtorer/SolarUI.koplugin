@@ -7,6 +7,7 @@ local App = require("solarui/app")
 local BookTile = require("solarui/ui/booktile")
 local Button = require("solarui/ui/button")
 local Controls = require("solarui/ui/controls")
+local Finished = require("solarui/data/finished")
 local Frame = require("solarui/screens/frame")
 local Goal = require("solarui/data/goal")
 local Grid = require("solarui/ui/grid")
@@ -46,6 +47,22 @@ function GoalTab.treeHeight()
     return math.min(Theme.px(300), math.max(Theme.px(130), math.floor(Screen:getHeight() * .14)))
 end
 
+-- A tap on a finished book whose file was deleted: it can be taken off the count.
+local function askRemove(item)
+    App.confirm({ title = item.title, text = _("This book is no longer on the device, but it still counts as finished."),
+        ok = _("Stop counting it"), cancel = _("Keep"), on_ok = function()
+            Finished.remove(item.path)
+            Finished.save()
+            App.update()
+        end })
+end
+
+-- A finished book on the shelf, w x h.
+local function shelved(item, w, h)
+    if item.gone then return BookTile.gone(item, h, function() askRemove(item) end) end
+    return BookTile.build(item.path, w, h, { on_tap = function() Actions.details(item.path) end })
+end
+
 -- Build the tab; `screen.goal_back` is how many years back from this one.
 function GoalTab.build(screen)
     local th = Theme.get()
@@ -83,7 +100,7 @@ function GoalTab.build(screen)
         body[#body + 1] = Label:new({ grow = true, text = _("No books finished this year. Mark a book as done and it shelves here."), kind = "small", color = "muted", lines = 3 })
     else
         body[#body + 1] = Grid:new({ grow = true, items = shelf, page = screen.page, min_cell_w = Theme.px(96), ratio = 1.72,
-            make = function(item, w, h) return BookTile.build(item.path, w, h, { on_tap = function() Actions.details(item.path) end }) end,
+            make = shelved,
             on_layout = function(_cap, pages, page) screen.pages, screen.page = pages, page end })
         body[#body + 1] = Frame.pager(screen, _("Shelf"), function(p) screen:setPage(p) end)
     end

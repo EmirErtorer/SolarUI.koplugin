@@ -60,6 +60,9 @@ function SolarUI:init()
     -- KOReader's own windows in SolarUI's style (each kind has a switch in Settings)
     local ok, err = pcall(function() require("solarui/skin/all").install() end)
     if not ok then require("logger").warn("SolarUI skins:", err) end
+    -- a finished book that is deleted, here or in KOReader, stays in the reading goal
+    ok, err = pcall(function() require("solarui/data/finished").install() end)
+    if not ok then require("logger").warn("SolarUI finished books:", err) end
     if self.ui.document then self:styleReaderMenu() end
 end
 
@@ -106,7 +109,13 @@ function SolarUI:onShow()
     if from_book then
         if App.isOpen() or App.isHome() or SolarUI.isHome() then App.raise() end
     elseif first and SolarUI.isHome() then
-        App.open()
+        -- (a home that cannot be shown must not keep KOReader from starting)
+        local ok, err = pcall(App.open)
+        if not ok then
+            require("logger").warn("SolarUI could not open:", err)
+            pcall(App.close)
+            require("ui/uimanager"):show(require("ui/widget/infomessage"):new({ text = _("Something went wrong; see crash.log") }))
+        end
     end
 end
 

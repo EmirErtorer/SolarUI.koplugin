@@ -54,7 +54,7 @@ function Pet.adopt(id, name)
     if Pet.remembered(id) then return false, "orchard" end
     local d, reading, now = State.get(), State.source(), State.clock()
     if name and name ~= "" then State.rename(id, name) end
-    d.pet = { id = id, kind = kind, since = now, pages0 = reading.total or 0, books_seen = reading.books or 0, level = 1,
+    d.pet = { id = id, kind = kind, since = now, pages0 = reading.total or 0, books_seen = not reading.books_pending and (reading.books or 0) or nil, level = 1,
         beats = {}, streaks = {}, days_marked = {}, seen = {}, n = 0, rng = (now % 100000) + #id, diary = {}, events = {}, last_open = now }
     Pet.note("adopt", string.format(_("%s became your companion."), State.name(id)))
     State.save()
@@ -143,7 +143,7 @@ local function stamp(p)
     for _k in pairs(p.beats) do n = n + 1 end
     for _k in pairs(p.streaks) do n = n + 1 end
     for _k in pairs(p.days_marked) do n = n + 1 end
-    return table.concat({ p.level, #p.diary, #p.events, p.books_seen, n }, ":")
+    return table.concat({ p.level, #p.diary, #p.events, tostring(p.books_seen), n }, ":")
 end
 
 -- Bring the bond up to date: new levels, memories (`beats`: { { id, at, title,
@@ -171,7 +171,10 @@ function Pet.refresh(beats)
         end
     end
     local books = reading.books or 0
-    if books > p.books_seen then
+    -- (not while the library is still being looked through: the count is not whole)
+    if reading.books_pending then books = nil
+    elseif not p.books_seen then p.books_seen = books end
+    if books and books > p.books_seen then
         p.books_seen = books
         event(p, "book")
         Pet.note("book", _("A book was finished together."))
@@ -250,7 +253,7 @@ function Pet.comeBack(id)
     table.remove(d.orchard, i)
     local marked = {}
     for _i, a in ipairs(Pet.ANNIVERSARIES) do if a <= o.days then marked[a] = now end end
-    d.pet = { id = id, kind = o.kind, since = now - o.days * DAY, pages0 = (reading.total or 0) - o.pages, books_seen = reading.books or 0,
+    d.pet = { id = id, kind = o.kind, since = now - o.days * DAY, pages0 = (reading.total or 0) - o.pages, books_seen = not reading.books_pending and (reading.books or 0) or nil,
         level = o.level, beats = o.beats or {}, streaks = {}, days_marked = marked, seen = {}, n = 0, rng = (now % 100000) + #id,
         diary = o.diary or {}, events = {}, last_open = now, returns = (o.returns or 0) + 1 }
     Pet.note("return", string.format(_("%s came back to you."), State.name(id)))

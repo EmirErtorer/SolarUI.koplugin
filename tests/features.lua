@@ -453,6 +453,52 @@ do
     Kit.ok(caps["Á"] and caps["Ã"] and not caps["á"], "Shift makes the accented letters capitals")
     Kit.ok(labels(with({ layer = "abc", shift = "lock" }))["⇧⇧"], "a locked Shift looks different")
     Kit.ok(not labels(with({ layer = "num" }))["⇧"], "the numbers have no Shift")
+
+    -- the other alphabets follow KOReader's language and keyboards
+    local Scripts = require("solarui/data/scripts")
+    local KEYS = { "language", "keyboard_layout", "keyboard_layouts" }
+    local was = {}
+    local function put(k, v) if v ~= nil then G_reader_settings:saveSetting(k, v) else G_reader_settings:delSetting(k) end end
+    local function koreader(language, layout, layouts)
+        put("language", language); put("keyboard_layout", layout); put("keyboard_layouts", layouts)
+    end
+    for _i, k in ipairs(KEYS) do was[k] = G_reader_settings:readSetting(k) end
+    koreader("en")
+    Kit.ok(#Scripts.wanted() == 0 and Scripts.first() == "abc" and not labels(with({ layer = "abc" }))["РУС"], "in English there is no other alphabet")
+    koreader("ru")
+    Kit.ok(Scripts.first() == "ru" and labels(with({ layer = "abc" }))["РУС"], "with KOReader in Russian the keyboard opens in Russian and can go back to it")
+    local ru = labels(with({ layer = "ru" }))
+    for ch in ("абвгдеёжзийклмнопрстуфхцчшщъыьэюя"):gmatch("[\208\209][\128-\191]") do Kit.ok(ru[ch], "the Russian layer has " .. ch) end
+    Kit.ok(ru["abc"] and ru["?123"] and ru["⇧"] and not ru["РУС"], "with keys to the other layers and a Shift")
+    local RU = labels(with({ layer = "ru", shift = "once" }))
+    Kit.ok(RU["Й"] and RU["Ё"] and not RU["й"], "Shift makes Russian capitals")
+    koreader("ru", "en")
+    Kit.ok(Scripts.first() == "abc" and labels(with({ layer = "abc" }))["РУС"], "a reader who set KOReader's keyboard to English starts there, Russian a key away")
+    koreader("en", nil, { "en", "uk", "el" })
+    local two = labels(with({ layer = "abc" }))
+    Kit.ok(two["УКР"] and two["ΕΛΛ"] and Scripts.first() == "abc", "keyboards switched on in KOReader are offered")
+    koreader("en", "bg_BG")
+    Kit.ok(Scripts.first() == "bg", "a layout with a country in its name is known")
+    -- every letter of each alphabet is there, once
+    for id, need in pairs({ uk = "абвгґдеєжзиіїйклмнопрстуфхцчшщьюя", bg = "абвгдежзийклмнопрстуфхцчшщъьюя",
+        sr = "абвгдђежзијклљмнњопрстћуфхцчџш", el = "αβγδεζηθικλμνξοπρσςτυφχψωάέήίόύώϊϋ" }) do
+        local got = labels(with({ layer = id }))
+        for ch in need:gmatch("[\194-\244][\128-\191]*") do Kit.ok(got[ch], id .. " has " .. ch) end
+        local n = {}
+        for ch in table.concat(Scripts.LAYERS[id].rows):gmatch("[\194-\244][\128-\191]*") do
+            Kit.ok(not n[ch], id .. " has " .. ch .. " once")
+            n[ch] = true
+        end
+    end
+    for _i, k in ipairs(KEYS) do put(k, was[k]) end
+
+    -- the search finds a title whatever its capitals, in any alphabet
+    local Library, Books = require("solarui/data/library"), require("solarui/data/books")
+    local all, info = Library.all, Books.info
+    Library.all = function() return { "/x/1.epub" } end
+    Books.info = function() return { title = "Мастер и Маргарита", authors = "Михаил Булгаков" } end
+    Kit.ok(#Library.search("мастер") == 1 and #Library.search("БУЛГАКОВ марг") == 1 and #Library.search("идиот") == 0, "a Russian title is found without its capitals")
+    Library.all, Books.info = all, info
 end
 
 -- renaming a collection keeps its books and the places that name it

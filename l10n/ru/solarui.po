@@ -23,6 +23,10 @@ msgstr "Запуск с: %1"
 msgid "SolarUI home"
 msgstr "Главный экран SolarUI"
 
+#: main.lua solarui/app.lua
+msgid "Something went wrong; see crash.log"
+msgstr "Что-то пошло не так; см. crash.log"
+
 #: main.lua
 msgid "Annotate this book"
 msgstr "Делать пометки в книге"
@@ -257,10 +261,6 @@ msgstr "История"
 #: solarui/app.lua solarui/menu.lua solarui/screens/settings.lua solarui/ui/launcher.lua
 msgid "Settings"
 msgstr "Настройки"
-
-#: solarui/app.lua
-msgid "Something went wrong; see crash.log"
-msgstr "Что-то пошло не так; см. crash.log"
 
 #: solarui/app.lua
 msgid "%s has something to tell you."
@@ -4000,6 +4000,18 @@ msgstr[1] "%s · %d страницы в этом месяце"
 msgstr[2] "%s · %d страниц в этом месяце"
 
 #: solarui/screens/log/goal.lua
+msgid "This book is no longer on the device, but it still counts as finished."
+msgstr "Этой книги больше нет на устройстве, но она по-прежнему считается прочитанной."
+
+#: solarui/screens/log/goal.lua
+msgid "Stop counting it"
+msgstr "Не учитывать"
+
+#: solarui/screens/log/goal.lua solarui/screens/trash.lua
+msgid "Keep"
+msgstr "Оставить"
+
+#: solarui/screens/log/goal.lua
 msgid "%d"
 msgstr "%d"
 
@@ -4817,10 +4829,6 @@ msgstr "Удалить навсегда"
 #: solarui/screens/trash.lua solarui/ui/dialog.lua
 msgid "Attention"
 msgstr "Внимание"
-
-#: solarui/screens/trash.lua
-msgid "Keep"
-msgstr "Оставить"
 
 #: solarui/screens/trash.lua
 msgid "It goes for good, with its reading data. This cannot be undone."

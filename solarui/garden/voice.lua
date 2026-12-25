@@ -60,8 +60,8 @@ function Voice.context(p)
         local cur = History.current()
         local info = cur and Books.info(cur.path) or {}
         local done = Goal.finished()
-        local last = done[#done]
-        local last_info = last and Books.info(last.path or last) or {}
+        local last = done[1]   -- (the most recent one)
+        local last_info = last and (last.gone and last or Books.info(last.path)) or {}
         return { pages_today = today and today[1] and today[1].pages or 0, streak = Stats.streak(), book = info.title, author = info.author,
             last = last_info.title, goal_reached = (today and today[1] and today[1].seconds or 0) >= (require("solarui/settings").get("daily_goal", 30)) * 60 }
     end)

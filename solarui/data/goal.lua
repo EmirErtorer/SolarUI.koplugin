@@ -1,9 +1,10 @@
 -- The reading goal: books finished in a year against a target the reader
 -- sets, and the list of what was finished (with the date KOReader saved when
--- a book was marked done). Respects the statistics scope.
+-- a book was marked done). It is read from the record of finished books
+-- (finished.lua), so a deleted book still counts and no screen waits for the
+-- library to be searched. Respects the statistics scope.
 
-local Books = require("solarui/data/books")
-local Library = require("solarui/data/library")
+local Finished = require("solarui/data/finished")
 local Scope = require("solarui/data/statsscope")
 local Settings = require("solarui/settings")
 local Statsdb = require("solarui/data/statsdb")
@@ -20,24 +21,18 @@ function Goal.setTarget(n)
     Settings.save("year_goal", math.max(1, math.min(n, 999)))
 end
 
--- The date ("YYYY-MM-DD") a book was finished, or nil.
-local function finishedOn(path)
-    local ok, ds = pcall(function() return require("docsettings"):open(path) end)
-    local summary = ok and ds and ds:readSetting("summary") or nil
-    return summary and summary.modified or nil
-end
-
--- Every finished book in the scope: { path, date } (date may be nil), the
--- most recently finished first.
+-- Every finished book in the scope: { path, date (may be nil), title, author,
+-- gone (its file was deleted) }, the most recently finished first.
 function Goal.finished()
-    return Statsdb.cached("finished", function()
+    return Statsdb.cached("finished" .. Finished.revision, function()
         local out = {}
-        for _i, p in ipairs(Library.all()) do
-            if Scope.contains(p) and Books.state(p).status == "complete" then
-                out[#out + 1] = { path = p, date = finishedOn(p) }
-            end
+        for _i, b in ipairs(Finished.list()) do
+            if Scope.contains(b.path) then out[#out + 1] = b end
         end
-        table.sort(out, function(a, b) return (a.date or "") > (b.date or "") end)
+        table.sort(out, function(a, b)
+            if (a.date or "") ~= (b.date or "") then return (a.date or "") > (b.date or "") end
+            return a.path < b.path
+        end)
         return out
     end) or {}
 end

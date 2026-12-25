@@ -7,6 +7,7 @@ local Label = require("solarui/ui/label")
 local Layout = require("solarui/ui/layout")
 local Progress = require("solarui/ui/progress")
 local Theme = require("solarui/theme")
+local _ = require("solarui/gettext")
 
 local BookTile = {}
 
@@ -23,6 +24,19 @@ function BookTile.build(path, _w, h, o)
         Cover:new({ path = path, height = cover_h, badge = badge, badge_on = badge_on }),
         Label:new({ text = Books.info(path).title, kind = "small" }),
         Progress:new({ value = Books.state(path).percent, segments = 1, height = bar_h }),
+    } })
+end
+
+-- The tile of a finished book `b` ({ title, author }) whose file was deleted:
+-- a typeset cover, as there is no picture left.
+function BookTile.gone(b, h, on_tap)
+    local th = Theme.get()
+    local title_h = th.space.xs + Theme.text("small").height
+    local bar_h = Theme.px(4)
+    return Layout.Column:new({ gap = th.space.xs, on_tap = on_tap, children = {
+        Cover:new({ title = b.title or "", author = b.author, height = h - title_h - bar_h - th.space.xs, badge = _("Done") }),
+        Label:new({ text = b.title or "", kind = "small" }),
+        Progress:new({ value = 1, segments = 1, height = bar_h }),
     } })
 end
 

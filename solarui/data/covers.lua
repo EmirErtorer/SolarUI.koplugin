@@ -13,12 +13,6 @@ local count = 0
 local tick = 0
 local generation = 0   -- goes up whenever covers are forgotten
 
--- CoverBrowser's book info cache, or nil.
-local function bim()
-    local ok, m = pcall(require, "bookinfomanager")
-    return ok and m or nil
-end
-
 -- Drop the least recently used cover.
 local function evict()
     local oldest, oldest_key
@@ -64,8 +58,8 @@ function Covers.get(path, w, h)
     tick = tick + 1
     local e = cache[key]
     if e then e.used = tick; return e.bb end
-    local m = bim()
-    local bi = m and m:getBookInfo(path, true)
+    local Books = require("solarui/data/books")
+    local bi = Books.cached(path, true)
     local bb
     if bi and bi.cover_bb then
         bb = fit(bi.cover_bb, w, h, stretch)

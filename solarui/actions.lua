@@ -7,6 +7,7 @@ local App = require("solarui/app")
 local Books = require("solarui/data/books")
 local Collections = require("solarui/data/collections")
 local Files = require("solarui/data/files")
+local Finished = require("solarui/data/finished")
 local History = require("solarui/data/history")
 local Library = require("solarui/data/library")
 local Settings = require("solarui/settings")
@@ -79,6 +80,8 @@ function Actions.writeStatus(path, status)
     summary.status = status
     filemanagerutil.saveSummary(ds, summary)
     Books.forget(path)
+    Finished.note(path)
+    Finished.save()
 end
 
 -- The four statuses a book can be given, with their names.

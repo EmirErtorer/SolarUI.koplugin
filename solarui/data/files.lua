@@ -68,6 +68,7 @@ function Files.move(from, to)
     else
         ReadHistory:updateItemsByPath(real_from, real_to)
         ReadCollection:updateItemsByPath(real_from, real_to)
+        require("solarui/data/finished").movedFolder(from, to)   -- (a single book is heard of through its sidecar)
     end
     Library.reset()
     return true

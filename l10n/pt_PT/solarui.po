@@ -23,6 +23,10 @@ msgstr "Iniciar com: %1"
 msgid "SolarUI home"
 msgstr "Início do SolarUI"
 
+#: main.lua solarui/app.lua
+msgid "Something went wrong; see crash.log"
+msgstr "Algo correu mal; consulte o crash.log"
+
 #: main.lua
 msgid "Annotate this book"
 msgstr "Anotar este livro"
@@ -248,10 +252,6 @@ msgstr "Histórico"
 #: solarui/app.lua solarui/menu.lua solarui/screens/settings.lua solarui/ui/launcher.lua
 msgid "Settings"
 msgstr "Definições"
-
-#: solarui/app.lua
-msgid "Something went wrong; see crash.log"
-msgstr "Algo correu mal; consulte o crash.log"
 
 #: solarui/app.lua
 msgid "%s has something to tell you."
@@ -3976,6 +3976,18 @@ msgstr[0] "%s · %d página este mês"
 msgstr[1] "%s · %d páginas este mês"
 
 #: solarui/screens/log/goal.lua
+msgid "This book is no longer on the device, but it still counts as finished."
+msgstr "Este livro já não está no dispositivo, mas ainda conta como concluído."
+
+#: solarui/screens/log/goal.lua
+msgid "Stop counting it"
+msgstr "Deixar de contar"
+
+#: solarui/screens/log/goal.lua solarui/screens/trash.lua
+msgid "Keep"
+msgstr "Manter"
+
+#: solarui/screens/log/goal.lua
 msgid "%d"
 msgstr "%d"
 
@@ -4788,10 +4800,6 @@ msgstr "Eliminar de vez"
 #: solarui/screens/trash.lua solarui/ui/dialog.lua
 msgid "Attention"
 msgstr "Atenção"
-
-#: solarui/screens/trash.lua
-msgid "Keep"
-msgstr "Manter"
 
 #: solarui/screens/trash.lua
 msgid "It goes for good, with its reading data. This cannot be undone."

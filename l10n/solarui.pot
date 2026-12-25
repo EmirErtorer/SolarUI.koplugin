@@ -22,6 +22,10 @@ msgstr ""
 msgid "SolarUI home"
 msgstr ""
 
+#: main.lua solarui/app.lua
+msgid "Something went wrong; see crash.log"
+msgstr ""
+
 #: main.lua
 msgid "Annotate this book"
 msgstr ""
@@ -246,10 +250,6 @@ msgstr ""
 
 #: solarui/app.lua solarui/menu.lua solarui/screens/settings.lua solarui/ui/launcher.lua
 msgid "Settings"
-msgstr ""
-
-#: solarui/app.lua
-msgid "Something went wrong; see crash.log"
 msgstr ""
 
 #: solarui/app.lua
@@ -3975,6 +3975,18 @@ msgstr[0] ""
 msgstr[1] ""
 
 #: solarui/screens/log/goal.lua
+msgid "This book is no longer on the device, but it still counts as finished."
+msgstr ""
+
+#: solarui/screens/log/goal.lua
+msgid "Stop counting it"
+msgstr ""
+
+#: solarui/screens/log/goal.lua solarui/screens/trash.lua
+msgid "Keep"
+msgstr ""
+
+#: solarui/screens/log/goal.lua
 msgid "%d"
 msgstr ""
 
@@ -4786,10 +4798,6 @@ msgstr ""
 
 #: solarui/screens/trash.lua solarui/ui/dialog.lua
 msgid "Attention"
-msgstr ""
-
-#: solarui/screens/trash.lua
-msgid "Keep"
 msgstr ""
 
 #: solarui/screens/trash.lua

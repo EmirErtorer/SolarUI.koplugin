@@ -23,6 +23,10 @@ msgstr "Uruchamiaj z: %1"
 msgid "SolarUI home"
 msgstr "Ekran główny SolarUI"
 
+#: main.lua solarui/app.lua
+msgid "Something went wrong; see crash.log"
+msgstr "Coś poszło nie tak; zobacz crash.log"
+
 #: main.lua
 msgid "Annotate this book"
 msgstr "Adnotuj tę książkę"
@@ -257,10 +261,6 @@ msgstr "Historia"
 #: solarui/app.lua solarui/menu.lua solarui/screens/settings.lua solarui/ui/launcher.lua
 msgid "Settings"
 msgstr "Ustawienia"
-
-#: solarui/app.lua
-msgid "Something went wrong; see crash.log"
-msgstr "Coś poszło nie tak; zobacz crash.log"
 
 #: solarui/app.lua
 msgid "%s has something to tell you."
@@ -4000,6 +4000,18 @@ msgstr[1] "%s · %d strony w tym miesiącu"
 msgstr[2] "%s · %d stron w tym miesiącu"
 
 #: solarui/screens/log/goal.lua
+msgid "This book is no longer on the device, but it still counts as finished."
+msgstr "Tej książki nie ma już na urządzeniu, ale nadal liczy się jako ukończona."
+
+#: solarui/screens/log/goal.lua
+msgid "Stop counting it"
+msgstr "Przestań liczyć"
+
+#: solarui/screens/log/goal.lua solarui/screens/trash.lua
+msgid "Keep"
+msgstr "Zachowaj"
+
+#: solarui/screens/log/goal.lua
 msgid "%d"
 msgstr "%d"
 
@@ -4817,10 +4829,6 @@ msgstr "Usuń na stałe"
 #: solarui/screens/trash.lua solarui/ui/dialog.lua
 msgid "Attention"
 msgstr "Uwaga"
-
-#: solarui/screens/trash.lua
-msgid "Keep"
-msgstr "Zachowaj"
 
 #: solarui/screens/trash.lua
 msgid "It goes for good, with its reading data. This cannot be undone."

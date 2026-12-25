@@ -1,12 +1,14 @@
 -- The on-screen keyboard in the style: letters, numbers and accented letters
--- as three layers, a shift key (one letter, or locked on a second tap) that
--- works on the letters and the accented letters, backspace, space and an
+-- as three layers, one more for each other alphabet the reader uses
+-- (data/scripts.lua), a shift key (one letter, or locked on a second tap) that
+-- works on every letter, backspace, space and an
 -- enter key. Keys report through the handlers given: on_char(c), on_back(),
 -- on_enter().
 
 local ArtView = require("solarui/ui/artview")
 local Button = require("solarui/ui/button")
 local Layout = require("solarui/ui/layout")
+local Scripts = require("solarui/data/scripts")
 local Theme = require("solarui/theme")
 local Utf8Proc = require("ffi/utf8proc")
 local _ = require("solarui/gettext")
@@ -20,13 +22,9 @@ local LAYERS = {
     acc = { "áàâãäåæçéè", "êëíìîïñóòô", "õöøœúùûüýÿ", "ßğışąćęł", "ńśźż¿¡" },
 }
 
--- The layers that have a shift key (the numbers have no capitals).
-local SHIFTS = { abc = true, acc = true }
-
--- Which row of a layer carries the shift and backspace keys (the last but one
--- for the accented letters, whose last row is the short one of punctuation).
-local function edgeRow(layer)
-    return layer == "acc" and 4 or 3
+-- The character rows of a layer (the plain letters' for one that is not known).
+local function rowsOf(layer)
+    return LAYERS[layer] or (Scripts.LAYERS[layer] or {}).rows or LAYERS.abc
 end
 
 -- The characters of a row as a list (they may be several bytes each).
@@ -66,12 +64,15 @@ end
 -- "lock" until tapped again), enter_label, on_char, on_back, on_enter,
 -- on_layer(layer), on_shift() }.
 function Keyboard.build(o)
-    local layer = LAYERS[o.layer] and o.layer or "abc"
+    local layer = (LAYERS[o.layer] or Scripts.LAYERS[o.layer]) and o.layer or "abc"
+    local letters = rowsOf(layer)
+    local edge_row = #letters        -- shift and backspace stand beside the last row
+    local shifts = layer ~= "num"    -- (the numbers have no capitals)
     local edge = Theme.px(54)
     local rows = {}
-    for i, row in ipairs(LAYERS[layer]) do
+    for i, row in ipairs(letters) do
         local keys = {}
-        if i == edgeRow(layer) and SHIFTS[layer] then
+        if i == edge_row and shifts then
             local locked = o.shift == "lock"
             keys[#keys + 1] = { label = locked and "\u{21E7}\u{21E7}" or "\u{21E7}", on_tap = o.on_shift, width = edge,
                 variant = locked and "primary" or (o.shift and "chip_on" or "soft") }
@@ -80,20 +81,26 @@ function Keyboard.build(o)
             local shown = o.shift and Utf8Proc.uppercase_dumb(ch) or ch
             keys[#keys + 1] = { label = shown, kind = "body", variant = shown:match("^%d$") and "chip" or nil, on_tap = function() o.on_char(shown) end }
         end
-        if i == edgeRow(layer) then
+        if i == edge_row then
             keys[#keys + 1] = { icon = "backspace", on_tap = o.on_back, width = edge, variant = "danger" }
         end
         rows[#rows + 1] = keys
     end
     local bottom = {}
+    -- a key for every other layer, narrower when there are many
+    local others = Scripts.wanted()
+    local key_w = Theme.px(#others > 1 and 50 or 62)
     local function layerKey(id, label)
-        bottom[#bottom + 1] = { label = label, on_tap = function() o.on_layer(id) end, width = Theme.px(62), variant = "seg" }
+        bottom[#bottom + 1] = { label = label, on_tap = function() o.on_layer(id) end, width = key_w, variant = "seg", kind = #others > 1 and "micro" or nil }
     end
     if layer ~= "abc" then layerKey("abc", "abc") end
+    for _i, id in ipairs(others) do
+        if layer ~= id then layerKey(id, Scripts.LAYERS[id].label) end
+    end
     if layer ~= "num" then layerKey("num", "?123") end
     if layer ~= "acc" then layerKey("acc", "\u{E1}\u{E3}\u{E7}") end
     bottom[#bottom + 1] = { label = _("space"), on_tap = function() o.on_char(" ") end, variant = "ghost", kind = "small" }
-    bottom[#bottom + 1] = { label = o.enter_label or _("OK"), on_tap = o.on_enter, variant = "primary", width = Theme.px(110) }
+    bottom[#bottom + 1] = { label = o.enter_label or _("OK"), on_tap = o.on_enter, variant = "primary", width = Theme.px(#others > 1 and 90 or 110) }
     rows[#rows + 1] = bottom
     local keys = Keyboard.grid(rows)
     return Layout.Column:new({ children = { ArtView:new({ name = "page_rule", param = "search", height = Theme.px(18) }), keys } })

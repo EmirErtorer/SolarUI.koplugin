@@ -16,15 +16,34 @@ local Books = {}
 Books.revision = 0
 
 local info_cache = {}     -- path -> facts
+local tries = {}          -- path -> times it was queued and still came back unread
 local waiting = {}        -- path -> true while queued for extraction
 local on_extracted = {}   -- callbacks for when background extraction ends
 local listeners = {}      -- callbacks for every end of background extraction
 local polling = false
 
+-- A book that never gets read (no memory for the background process, a damaged
+-- cache) is asked for this often a session: each time redraws the screen.
+local MAX_TRIES = 3
+
 -- CoverBrowser's book info cache, or nil when that plugin is off.
 local function bim()
     local ok, m = pcall(require, "bookinfomanager")
     return ok and m or nil
+end
+
+-- What CoverBrowser's cache holds about a book (with its cover when `cover`),
+-- or nil. A damaged cache gives nothing instead of ending the screen being drawn.
+-- The second value tells whether asking for the book to be read makes sense.
+function Books.cached(path, cover)
+    local m = bim()
+    if not m then return nil, false end
+    local ok, bi = pcall(m.getBookInfo, m, path, cover)
+    if not ok then
+        require("logger").warn("SolarUI: CoverBrowser's cache:", bi)
+        return nil, false
+    end
+    return bi, true
 end
 
 -- Is this file something KOReader can open?
@@ -84,8 +103,7 @@ end
 function Books.info(path)
     local info = info_cache[path]
     if info then return info end
-    local m = bim()
-    local bi = m and m:getBookInfo(path, false)
+    local bi, readable = Books.cached(path, false)
     if bi and bi.has_meta then
         info = {
             path = path,
@@ -103,7 +121,7 @@ function Books.info(path)
         }
     else
         info = { path = path, title = fileTitle(path), known = bi ~= nil }
-        if not bi and m then Books.queue(path) end
+        if not bi and readable then Books.queue(path) end
     end
     info_cache[path] = withCustom(info, path)
     return info_cache[path]
@@ -133,7 +151,7 @@ end
 -- Forget what is known about a book (it was just read, moved or changed).
 function Books.forget(path)
     Books.revision = Books.revision + 1
-    info_cache[path] = nil
+    info_cache[path], tries[path] = nil, nil
     BookList.resetBookInfoCache(path)
 end
 
@@ -160,7 +178,8 @@ end
 -- Ask CoverBrowser to read a book's details in the background (batched to
 -- the next tick so a whole screen's books go together).
 function Books.queue(path)
-    if waiting[path] then return end
+    if waiting[path] or (tries[path] or 0) >= MAX_TRIES then return end
+    tries[path] = (tries[path] or 0) + 1
     waiting[path] = true
     if polling then return end
     polling = true

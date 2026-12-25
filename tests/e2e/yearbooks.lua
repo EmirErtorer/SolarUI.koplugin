@@ -10,6 +10,7 @@ H.step(2, function()
             ds:saveSetting("summary", { status = "complete", modified = year .. "-03-0" .. i })
             ds:flush()
             require("solarui/data/books").forget(item.path)
+            require("solarui/data/finished").note(item.path)
             n = n + 1
         end
     end

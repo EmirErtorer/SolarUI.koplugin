@@ -96,7 +96,7 @@ function ColourPick:build()
         Label:new({ text = string.format("%s · H%d S%d V%d", hex, math.floor(self.hue + 0.5), math.floor(self.sat * 100 + 0.5), math.floor(self.val * 100 + 0.5)),
             kind = "body", grow = true }),
         Button:new({ icon = "edit", label = _("Hex"), variant = "secondary", on_tap = function()
-            App.input(_("Colour code"), hex, function(text) self:setHex(util.trim(text or "")) end, _("Use"), { placeholder = "#2457D6" })
+            App.input(_("Colour code"), hex, function(text) self:setHex(util.trim(text or "")) end, _("Use"), { placeholder = "#2457D6", latin = true })
         end }),
     } })
     local hue_row = Layout.Row:new({ gap = th.space.m, valign = "center", children = {

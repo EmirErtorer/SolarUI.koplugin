@@ -44,7 +44,8 @@ end
 
 -- The reading numbers { total (pages ever), pages (weekly grid), streak
 -- (longest), books (finished), days (dates with reading), year_books (finished
--- this year), goal (books a year, or nil) }; replaced in tests.
+-- this year), goal (books a year, or nil), books_pending (the library has not
+-- been looked through yet, so the books are not all counted) }; replaced in tests.
 function State.source()
     local ok, r = pcall(function()
         local Goal = require("solarui/data/goal")
@@ -53,7 +54,8 @@ function State.source()
         local days = {}
         for _i, day in ipairs(Insights.days()) do days[#days + 1] = day.date end
         return { total = Insights.allTime().pages, pages = pattern and pattern.pages or {}, streak = Insights.streaks().day_best, books = #Goal.finished(),
-            days = days, year_books = State.booksSince(Goal.finishedIn(tonumber(os.date("%Y"))), State.startedAt()), goal = Goal.target() }
+            days = days, year_books = State.booksSince(Goal.finishedIn(tonumber(os.date("%Y"))), State.startedAt()), goal = Goal.target(),
+            books_pending = not require("solarui/data/finished").ready() }
     end)
     return ok and r or { total = 0, pages = {}, streak = 0, books = 0, days = {}, year_books = 0 }
 end
@@ -70,7 +72,7 @@ end
 -- and the three animals that are always there, counting reading from now.
 local function fresh()
     local now, reading = State.clock(), State.source()
-    local d = { v = 2, created = now, base_pages = reading.total, base_books = reading.books, spent = 0, seeds_used = 0,
+    local d = { v = 2, created = now, base_pages = reading.total, base_books = not reading.books_pending and reading.books or nil, spent = 0, seeds_used = 0,
         collected = 0, plants = {}, animals = {}, journal = {} }
     for _i, p in ipairs(Cast.PLANTS) do
         local spread = 0
@@ -142,18 +144,30 @@ function State.dew()
     return State.GIFT_DEW + math.max(0, State.source().total - d.base_pages) - d.spent + (d.bonus or 0)
 end
 
+-- Books finished since the garden began (none until the library has been
+-- looked through once; a garden begun before that counts from then on).
+local function booksGained()
+    local d, reading = State.get(), State.source()
+    if reading.books_pending then return 0 end
+    if not d.base_books then
+        d.base_books = reading.books
+        Settings.save("garden", d)
+    end
+    return math.max(0, reading.books - d.base_books)
+end
+
 -- Seeds in hand: a gift, a seed for each book finished since and for each
 -- seed head cut back, less the ones used.
 function State.seeds()
     local d = State.get()
-    return math.floor(State.GIFT_SEEDS + math.max(0, State.source().books - d.base_books) + d.collected - d.seeds_used + 1e-6)
+    return math.floor(State.GIFT_SEEDS + booksGained() + d.collected - d.seeds_used + 1e-6)
 end
 
 -- Books finished since the garden began that have not yet been answered with
 -- a gift to the wild edge (see State.giveBack).
 function State.owed()
     local d = State.get()
-    return math.max(0, State.source().books - d.base_books - (d.given or 0) - (d.passed or 0))
+    return math.max(0, booksGained() - (d.given or 0) - (d.passed or 0))
 end
 
 -- Answer a finished book: with `yes` leave a seed in the wild edge, which

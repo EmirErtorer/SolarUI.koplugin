@@ -13,6 +13,8 @@ local Library = {}
 local listings = {}   -- dir -> { mtime, folders, books }
 local index           -- { books = {paths}, built = time } for the whole library
 
+local epoch = 0   -- goes up when the listings are forgotten, so a walk under way starts again
+
 local MAX_DEPTH = 8
 -- A phone's whole storage can hold tens of thousands of folders: the walk stops
 -- after this many, so the first screen is never held up by it.
@@ -89,24 +91,40 @@ end
 -- after MAX_FOLDERS folders.
 function Library.all()
     if index and not index.stale then return index.books end
-    local books, seen = {}, 0
-    local home = Library.home()
-    local function walk(dir, depth)
-        seen = seen + 1
-        local l = Library.list(dir)
-        for _i, b in ipairs(l.books) do books[#books + 1] = b end
-        if depth < MAX_DEPTH then
-            for _i, f in ipairs(l.folders) do
-                if seen >= MAX_FOLDERS then return end
-                if lfs.symlinkattributes(f.path, "mode") ~= "link" and not (dir == home and f.name == "Android") then
-                    walk(f.path, depth + 1)
+    local step = Library.walk()
+    repeat until step()
+    return index.books
+end
+
+-- Build the index a folder at a time: returns a function that reads the next
+-- folder each time it is called and gives true when the index is ready.
+function Library.walk()
+    local home, books, seen, ahead, began
+    local function start()
+        home, books, seen, began = Library.home(), {}, 0, epoch
+        ahead = { { dir = home, depth = 0 } }   -- the folders still to read, the next one last
+    end
+    start()
+    return function()
+        if began ~= epoch then start() end
+        local at = table.remove(ahead)
+        if at and seen < MAX_FOLDERS then
+            seen = seen + 1
+            local l = Library.list(at.dir)
+            for _i, b in ipairs(l.books) do books[#books + 1] = b end
+            if at.depth < MAX_DEPTH then
+                for i = #l.folders, 1, -1 do
+                    local f = l.folders[i]
+                    if lfs.symlinkattributes(f.path, "mode") ~= "link" and not (at.dir == home and f.name == "Android") then
+                        ahead[#ahead + 1] = { dir = f.path, depth = at.depth + 1 }
+                    end
                 end
             end
+            return false
         end
+        index = { books = books, built = os.time() }
+        return true
     end
-    walk(home, 0)
-    index = { books = books, built = os.time() }
-    return books
 end
 
 -- Number of books in the library (as last counted), or nil before the
@@ -124,6 +142,7 @@ end
 -- kept for its count until it is walked again.
 function Library.reset()
     listings = {}
+    epoch = epoch + 1
     if index then index.stale = true end
 end
 
@@ -183,15 +202,20 @@ function Library.filter(books, filter)
     return out, counts
 end
 
+-- Small letters in every alphabet (string.lower knows only a to z).
+local function lowercase(s)
+    return require("ffi/utf8proc").lowercase_dumb(require("solarui/utf8safe").clean(s))
+end
+
 -- Books whose title, author or file name contain every word of `query`.
 function Library.search(query)
     local words = {}
-    for w in query:lower():gmatch("%S+") do words[#words + 1] = w end
+    for w in lowercase(query):gmatch("%S+") do words[#words + 1] = w end
     if #words == 0 then return {} end
     local out = {}
     for _i, p in ipairs(Library.all()) do
         local info = Books.info(p)
-        local hay = (info.title .. " " .. (info.authors or "") .. " " .. (info.series or "") .. " " .. p):lower()
+        local hay = lowercase(info.title .. " " .. (info.authors or "") .. " " .. (info.series or "") .. " " .. p)
         local all = true
         for _j, w in ipairs(words) do
             if not hay:find(w, 1, true) then all = false; break end

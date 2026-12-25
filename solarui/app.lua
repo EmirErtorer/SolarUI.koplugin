@@ -7,7 +7,9 @@ local Geom = require("ui/geometry")
 local UIManager = require("ui/uimanager")
 local Books = require("solarui/data/books")
 local Covers = require("solarui/data/covers")
+local Finished = require("solarui/data/finished")
 local Host = require("solarui/host")
+local Indexer = require("solarui/data/indexer")
 local Library = require("solarui/data/library")
 local Perf = require("solarui/perf")
 local Settings = require("solarui/settings")
@@ -36,6 +38,8 @@ local stack = {}  -- screen instances, the current one last
 local views = 0   -- screens shown since the last full refresh
 local prepainted = false   -- home shown before the book it left closed
 local prewarmed = false    -- the reader's code is loaded
+local closed_book          -- a book just closed whose sidecar is looked at once it is written
+local rescan = false       -- look through the library again (SolarUI was opened anew)
 local listening = false   -- is App watching for books read in the background?
 local update_started = false  -- the daily update check was set off this session
 local clock_timer
@@ -209,10 +213,22 @@ function App.setHome(on)
     if App.isHome() ~= on then Settings.save("home_active", on) end
 end
 
+-- The book closed last goes on the record of finished books if it is done.
+-- (Not at the moment it closes: KOReader writes its sidecar just after.)
+local function noteClosed()
+    if not closed_book then return end
+    local path = closed_book
+    closed_book = nil
+    local ok, err = pcall(function() Finished.note(path); Finished.save() end)
+    if not ok then require("logger").warn("SolarUI finished books:", err) end
+end
+
 -- Open SolarUI at a screen (home by default), on top of everything.
 function App.open(id, params)
     App.setHome(true)
     if not host then
+        noteClosed()
+        rescan = true
         host = newHost()
         stack = { make(id or "home", params) }
         build()
@@ -246,6 +262,7 @@ end
 -- Bring the window back to the top with fresh data (after a book closes).
 function App.raise()
     if not host then return App.open() end
+    noteClosed()
     host.invisible = false
     if prepainted then
         -- home was painted before the book closed: put it back on top of the
@@ -389,9 +406,29 @@ function App.companionNews()
     App.update()
 end
 
+-- Bring the library's index and the record of finished books up to date, a
+-- little at a time while home sits idle.
+function App.indexLibrary(again)
+    rescan = rescan or again == true
+    if not (rescan or Library.stale() or Indexer.pending()) then return end
+    rescan = false
+    Indexer.start({
+        state = function()
+            if not App.isOpen() or host.invisible then return nil end
+            return onTop() and "idle" or "busy"
+        end,
+        on_indexed = function()
+            local s = App.current()
+            if s and s.onIndexed then s:onIndexed() end
+        end,
+        on_done = function(changed) if changed and App.isOpen() then App.update() end end,
+    })
+end
+
 -- Work done once the screen is up, so it never delays the first paint.
 function App.afterShow()
     prewarm()
+    App.indexLibrary()
     UIManager:scheduleIn(1, function() App.companionNews() end)
     UIManager:scheduleIn(5, function() if onTop() then App.warmGarden() end end)
     if not update_started then
@@ -404,11 +441,6 @@ function App.afterShow()
         end)
     end
     UIManager:nextTick(function()
-        if Library.stale() then
-            Library.all()
-            local s = App.current()
-            if s and s.onIndexed then s:onIndexed() end
-        end
         if not listening then
             listening = true
             Books.listen(function(paths)
@@ -545,10 +577,11 @@ function App.toast(text)
 end
 
 -- Ask for a line of text with SolarUI's keyboard; on_done(text) on confirm.
--- opts: { placeholder, live = fn(text) called after every change }.
+-- opts: { placeholder, live = fn(text) called after every change, latin (open
+-- with a to z whatever the reader's alphabet) }.
 function App.input(title, value, on_done, ok_label, opts)
     opts = opts or {}
-    local state = { text = value or "", layer = "abc", shift = false }
+    local state = { text = value or "", layer = opts.latin and "abc" or require("solarui/data/scripts").first(), shift = false }
     local field
     local show
     -- The text changed: redraw the field alone, and tell a live caller once
@@ -630,6 +663,7 @@ function App.bookClosed(path)
     if path then
         Books.forget(path)
         Covers.forget(path)
+        closed_book = path
     end
     Stats.invalidate()
     if host and host.invisible then revealIfLeft() end

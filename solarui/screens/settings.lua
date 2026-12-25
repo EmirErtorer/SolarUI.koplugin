@@ -302,6 +302,7 @@ function SettingsScreen:speed()
             Button:new({ label = _("Rebuild"), on_tap = function()
                 Library.reset()
                 Library.all()
+                App.indexLibrary(true)
                 App.toast(string.format(_.n("%d book indexed", "%d books indexed", Library.count() or 0), Library.count() or 0))
                 App.update()
             end })),

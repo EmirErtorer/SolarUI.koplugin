@@ -26,6 +26,9 @@ function Kit.boot(repo)
     Settings.get = function(k, d) local v = store:readSetting(k); if v == nil then return d end; return v end
     Settings.set = function(k, v) store:saveSetting(k, v) end
     Settings.flush = function() end
+    local Finished = require("solarui/data/finished")
+    Finished.file = (os.getenv("TMPDIR") or "/tmp") .. "/solarui-test-finished.lua"
+    os.remove(Finished.file)
     Kit.checks, Kit.failures = 0, 0
     return Kit
 end

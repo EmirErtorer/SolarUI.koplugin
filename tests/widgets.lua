@@ -175,7 +175,7 @@ do
                 local ok, err = pcall(function()
                     local bb = BB.new(W, H, type_)
                     Paint.fill(bb, 0, 0, W, H, Theme.get().c.bg)
-                    for _, layer in ipairs({ "abc", "acc", "num" }) do
+                    for _, layer in ipairs({ "abc", "acc", "num", "ru", "el" }) do
                         for _, shift in ipairs({ false, "once", "lock" }) do
                             local kb = Keyboard.build({ layer = layer, shift = shift, on_char = noop, on_back = noop,
                                 on_enter = noop, on_layer = noop, on_shift = noop })
