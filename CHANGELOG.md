@@ -10,10 +10,18 @@ versions marked *Prerelease* are test builds.
 
 ## [1.1.1] - 2026-12-25
 
-KOReader's text editor works again, search windows take taps with the keyboard open, and search results are clean.
+Quick to open with a big library, a reading goal that keeps deleted books, Cyrillic and Greek keyboards, and KOReader's text editor working again.
+
+### Added
+
+- **Russian, Ukrainian, Bulgarian, Serbian and Greek keyboards** in SolarUI's own text fields. It opens with the one KOReader uses, and a key switches between them.
 
 ### Fixed
 
+- **SolarUI could be very slow to open, or look frozen, with many books:** home read the whole library before showing anything. It shows first and looks through the library afterwards, a little at a time.
+- **Finished books you delete still count** in the year's goal and the garden. Tap one on the Goal shelf to stop counting it.
+- **A damaged book cover cache** no longer stops SolarUI from opening, and if home cannot open, KOReader still starts.
+- **Searching the library** finds titles in any alphabet whatever their capitals.
 - **The keyboard did nothing in KOReader's text editor**, Hide included: the editor lay over it and took every tap.
 - **Save and Reset stayed grey in the text editor** after an edit, and the line number button was blank.
 - **Windows with check boxes ignored taps while the keyboard was open**, such as the search in a book or the editor's Find.
