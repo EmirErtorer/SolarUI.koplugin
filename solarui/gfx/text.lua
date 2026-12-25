@@ -38,6 +38,12 @@ local function codepoints(s)
 end
 Text.codepoints = codepoints
 
+-- KOReader marks bold words inside a text with three characters (TextBoxWidget's "Poor Text
+-- Formatting": the found word in search results): the text has marks, bold starts, bold ends.
+-- They have no width and are never drawn.
+local MARK_FIRST, BOLD_START, MARK_LAST = 0xFFF1, 0xFFF2, 0xFFF3
+local MARKS = "\239\191[\177-\179]"
+
 -- Does the string hold Hebrew or Arabic letters? Those need joining and right
 -- to left order, which KOReader's shaping does and the glyph by glyph path
 -- below does not.
@@ -53,7 +59,7 @@ local function shapedLine(face, s)
     if not cache then cache = {}; shaped[face] = cache end
     local tw = cache[s]
     if not tw then
-        tw = TextWidget:new({ text = s, face = face, auto_para_direction = true })
+        tw = TextWidget:new({ text = (s:gsub(MARKS, "")), face = face, auto_para_direction = true })
         cache[s] = tw
     end
     return tw
@@ -92,10 +98,12 @@ local function measure(spec, s)
     local prev = 0
     local cps = codepoints(s)
     for i, cp in ipairs(cps) do
-        local glyph = RenderText:getGlyph(face, cp, spec.bold)
-        if prev ~= 0 then w = w + face.ftsize:getKerning(prev, cp) end
-        w = w + glyph.ax + (i < #cps and track or 0)
-        prev = cp
+        if cp < MARK_FIRST or cp > MARK_LAST then
+            local glyph = RenderText:getGlyph(face, cp, spec.bold)
+            if prev ~= 0 then w = w + face.ftsize:getKerning(prev, cp) end
+            w = w + glyph.ax + (i < #cps and track or 0)
+            prev = cp
+        end
     end
     cache[s] = w
     return w
@@ -121,7 +129,8 @@ local function fit(spec, s, max_w)
         local mid = math.ceil((lo + hi) / 2)
         if measure(spec, prefix(mid) .. ELLIPSIS) <= max_w then lo = mid else hi = mid - 1 end
     end
-    return (prefix(lo):gsub("%s+$", "")) .. ELLIPSIS
+    local kept = prefix(lo):gsub("%s+(" .. MARKS .. ")$", "%1"):gsub("%s+$", "")   -- (no space before the ellipsis)
+    return kept .. ELLIPSIS
 end
 
 -- Encode code points back into UTF-8.
@@ -184,17 +193,24 @@ function Text.draw(bb, x, y, kind, s, color)
     local rgb = Color.isRGB(color)
     local pen = 0
     local prev = 0
+    local bold = 0
     for _i, cp in ipairs(codepoints(s)) do
-        local glyph = RenderText:getGlyph(face, cp, spec.bold)
-        if prev ~= 0 then pen = pen + face.ftsize:getKerning(prev, cp) end
-        local gbb = glyph.bb
-        if rgb then
-            bb:colorblitFromRGB32(gbb, x + pen + glyph.l, baseline - glyph.t, 0, 0, gbb:getWidth(), gbb:getHeight(), color)
+        if cp >= MARK_FIRST and cp <= MARK_LAST then
+            bold = cp == BOLD_START and Theme.px(1) or 0
         else
-            bb:colorblitFrom(gbb, x + pen + glyph.l, baseline - glyph.t, 0, 0, gbb:getWidth(), gbb:getHeight(), color)
+            local glyph = RenderText:getGlyph(face, cp, spec.bold)
+            if prev ~= 0 then pen = pen + face.ftsize:getKerning(prev, cp) end
+            local gbb, gx = glyph.bb, x + pen + glyph.l
+            for dx = 0, bold, math.max(1, bold) do   -- (a bold letter is drawn twice, a hair apart)
+                if rgb then
+                    bb:colorblitFromRGB32(gbb, gx + dx, baseline - glyph.t, 0, 0, gbb:getWidth(), gbb:getHeight(), color)
+                else
+                    bb:colorblitFrom(gbb, gx + dx, baseline - glyph.t, 0, 0, gbb:getWidth(), gbb:getHeight(), color)
+                end
+            end
+            pen = pen + glyph.ax + track
+            prev = cp
         end
-        pen = pen + glyph.ax + track
-        prev = cp
     end
     return pen - track
 end
