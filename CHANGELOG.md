@@ -8,6 +8,14 @@ versions marked *Prerelease* are test builds.
 
 ## [Unreleased]
 
+## [1.1.2] - 2026-12-30
+
+A clear icon for every option in the Ink Away menu.
+
+### Fixed
+
+- **Split screen, Board, Annotations and Flashcards in the Ink Away menu all showed the pen.** Every option has an icon of its own that says what it opens, and one SolarUI doesn't know shows Ink Away's own icon.
+
 ## [1.1.1] - 2026-12-25
 
 Quick to open with a big library, a reading goal that keeps deleted books, Cyrillic and Greek keyboards, and KOReader's text editor working again.
