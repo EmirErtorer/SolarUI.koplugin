@@ -8,6 +8,18 @@ versions marked *Prerelease* are test builds.
 
 ## [Unreleased]
 
+## [1.2.1] - 2027-01-01
+
+Updating from inside SolarUI no longer closes KOReader, and the library opens about 4 times faster the first time.
+
+### Fixed
+
+- **Updating from Settings could close KOReader** right after the new version was installed. The update itself was fine and nothing was lost: opening KOReader again was enough. Updating to this version from any earlier one is safe.
+
+### Changed
+
+- **The library opens about 4 times faster the first time** after a start (45 ms before, 11 ms after, on a computer with 2,692 books). Its first page is made ready while home is showing, and its covers are kept between starts.
+
 ## [1.2.0] - 2027-01-01
 
 The speed release. SolarUI starts 2.5 times faster, goes home from a book 5 times faster and uses far less memory. The freezes and crashes you reported are fixed too.
