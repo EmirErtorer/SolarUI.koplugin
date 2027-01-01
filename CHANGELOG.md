@@ -8,11 +8,34 @@ versions marked *Prerelease* are test builds.
 
 ## [Unreleased]
 
-Much faster, lighter and steadier: this version is all about the lags, freezes and crashes you reported.
+## [1.2.0] - 2027-01-01
+
+The speed release. SolarUI starts 2.5 times faster, goes home from a book 5 times faster and uses far less memory. The freezes and crashes you reported are fixed too.
+
+| | 1.1.2 | 1.2.0 | |
+|---|---|---|---|
+| Start | 431 ms | 171 ms | **2.5x faster** |
+| Leaving a book | 115 ms | 23 ms | **4.9x faster** |
+| Next library page | 45 ms | 12 ms | **3.7x faster** |
+| Search, first letters | 255 ms | 62 ms | **4.1x faster** |
+| Search, each letter after | 97 ms | 12 ms | **8.5x faster** |
+| Memory at home | 43 MB | 20 MB | **less than half** |
+| Memory in a book | 83 MB | 51 MB | **39% less** |
+
+Medians of five runs on a computer with a library of 2,692 books. An e-reader is slower in both columns.
+
+### Changed
+
+- **Starts much faster.** Artwork is kept ready between starts, and statistics are not added up from the beginning every time.
+- **Home appears sooner when you leave a book**, and your progress is saved right after.
+- **The library stays quick with thousands of books.** Search, sorting and groups answer faster, and the next page is ready before you turn to it.
+- **Covers of new books appear as they are read**, the page you are looking at first. They used to wait until all of them were done.
+- **Only what changed is drawn again** for a tap, a notice, a slider or the clock, so less of the screen flashes.
+- **Uses much less memory**, which leaves more for your book.
 
 ### Fixed
 
-- **The screen could freeze while tapping fast.** A book opened while a notice was showing could end up under a hidden SolarUI window that took every touch, until the device was restarted. The sleep screen could land there too.
+- **The screen could freeze until the device was restarted.** A book opened, or the device put to sleep, while a notice was showing could end up under a hidden SolarUI window that took every touch.
 - **Quick taps no longer open a book twice**, press something on a screen that was not drawn yet, or crash KOReader's picture viewer.
 - **Deleted books count in the reading goal** when KOReader kept their details, also those deleted before 1.1.1.
 - **The companion's quotes from your highlights** never appeared. They do.
@@ -20,15 +43,6 @@ Much faster, lighter and steadier: this version is all about the lags, freezes a
 - **Covers changed in KOReader or in another plugin** show their new picture.
 - **A damaged cache file** is made again by itself, and a damaged book cover cache no longer slows every screen down.
 - **Older grey screens in night mode:** pressing something as wide as the screen could crash KOReader.
-
-### Changed
-
-- **Starts much faster.** Artwork is kept ready between starts, and statistics are not added up from the beginning at every start.
-- **Home appears sooner when you leave a book**, and your progress is saved right after.
-- **Covers of new books appear as they are read**, the page you are looking at first. They used to wait until all of them were done.
-- **The library is quick with thousands of books:** search, sorting and groups answer at once, and the next page is ready before you turn to it.
-- **Only what changed is drawn again** for a tap, a notice, a slider or the clock, so the screen flashes less.
-- **Uses much less memory**, most of all while you read.
 
 ## [1.1.2] - 2026-12-30
 
