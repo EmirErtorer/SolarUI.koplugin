@@ -88,25 +88,33 @@ local function stamp(path)
     return a and (a.modification .. ":" .. a.size) or "?"
 end
 
--- The finished date and the names of a book from its sidecar, or nil when it is not marked done.
-local function read(path)
-    local ok, ds = pcall(DocSettings.open, DocSettings, path)
-    local summary = ok and ds and ds:readSetting("summary")
+-- The finished date and the names of a book from its reading data `ds` (and what the reader
+-- changed in them, `custom`), or nil when it is not marked done. `file` holds the data: its
+-- time is the date of a book that was marked done without one.
+local function describe(path, ds, custom, file)
+    local summary = ds:readSetting("summary")
     if type(summary) ~= "table" or summary.status ~= "complete" then return nil end
     local props = ds:readSetting("doc_props") or {}
-    local okc, custom = pcall(function() return require("solarui/data/customprops").read(path) end)
-    custom = okc and custom or {}
     local function pick(key)
         local v = custom[key] or props[key]
         return type(v) == "string" and v ~= "" and v or nil
     end
     local authors = pick("authors")
+    local written = not summary.modified and file and lfs.attributes(file, "modification")
     return {
-        date = summary.modified,
+        date = summary.modified or (written and os.date("%Y-%m-%d", written)) or nil,
         title = pick("title") or (path:match("([^/]+)$"):gsub("%.[^.]+$", ""):gsub("_+", " ")),
         author = authors and authors:match("^[^\n]+") or nil,
         md5 = ds:readSetting("partial_md5_checksum"),
     }
+end
+
+-- The same for the book at `path`, from its sidecar.
+local function read(path)
+    local ok, ds = pcall(DocSettings.open, DocSettings, path)
+    if not (ok and ds) then return nil end
+    local okc, custom = pcall(function() return require("solarui/data/customprops").read(path) end)
+    return describe(path, ds, okc and custom or {}, DocSettings:findSidecarFile(path))
 end
 
 -- The same book under another path whose file is no longer there (it was moved
@@ -192,11 +200,42 @@ function Finished.movedFolder(from, to)
     Finished.save()
 end
 
+-- The files of KOReader's own archive of deleted books' reading data (it keeps one when the
+-- reader asks for it in its settings; before KOReader 2026.07 there is none).
+local function archive()
+    local out = {}
+    local dir = G_reader_settings:readSetting("document_metadata_arc_folder")
+    if type(dir) ~= "string" or lfs.attributes(dir, "mode") ~= "directory" then return out end
+    for name in lfs.dir(dir) do
+        if name:match("%.lua$") then out[#out + 1] = dir .. "/" .. name end
+    end
+    return out
+end
+
+-- A finished book deleted before there was a record, from its file in the archive. Each
+-- file is read once, so one the reader took off the count stays off.
+local function unearth(file)
+    local a = lfs.attributes(file)
+    local mark = a and (a.modification .. ":" .. a.size)
+    if not mark or seen[file] == mark then return end
+    seen[file], changed = mark, true
+    local ok, ds = pcall(DocSettings.openSettingsFile, file)
+    local path = ok and ds and ds:readSetting("doc_path")
+    if type(path) ~= "string" or inTrash(path) or books[path] or lfs.attributes(path, "mode") == "file" then return end
+    local b = describe(path, ds, (ds:readSetting("metadata_arc") or {}).custom_props or {}, file)
+    if not b then return end
+    for _p, o in pairs(books) do
+        if b.md5 and o.md5 == b.md5 then return end   -- (here under another name)
+    end
+    b.gone = true
+    put(path, b)
+end
+
 -- Bring the record up to date with the library's `paths`: returns a function
 -- that looks at the next book each time it is called and gives true at the end.
 function Finished.scan(paths)
     open()
-    local i, present, rest = 0, {}, nil
+    local i, present, rest, old = 0, {}, nil, nil
     return function()
         i = i + 1
         if not rest then
@@ -211,9 +250,15 @@ function Finished.scan(paths)
             for path in pairs(books) do
                 if not present[path] then rest[#rest + 1] = path end
             end
+            old = archive()
             return false
         end
         local p = rest[i]
+        if not p and old[i - #rest] then
+            present[old[i - #rest]] = true
+            unearth(old[i - #rest])
+            return false
+        end
         if p then
             local b = books[p]
             if b and lfs.attributes(p, "mode") == "file" then check(p)

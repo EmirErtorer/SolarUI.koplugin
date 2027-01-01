@@ -154,6 +154,42 @@ ok(#Goal.finished() == total - 1, "a deleted book can be taken off the count")
 scan()
 ok(#Goal.finished() == total - 1, "and stays off")
 
+-- marked done without a date: the day its reading data was written
+do
+    local before = count()
+    local eight = book("other/eight.epub", "complete", "h8")
+    local ds = DocSettings:open(eight)
+    ds:saveSetting("summary", { status = "complete" })
+    ds:flush()
+    scan()
+    ok(count() == before + 1, "a finished book without a date counts in the year it was finished")
+end
+
+-- deleted before there was a record: KOReader's archive of reading data still has it
+do
+    local arc = root .. "/archive"
+    lfs.mkdir(arc)
+    G_reader_settings:saveSetting("document_metadata_arc_folder", arc)
+    local function archived(md5, status, path)
+        local f = require("luasettings"):open(arc .. "/" .. md5 .. ".lua")
+        f:saveSetting("doc_path", path)
+        f:saveSetting("partial_md5_checksum", md5)
+        f:saveSetting("doc_props", { title = "Archived " .. md5 })
+        f:saveSetting("summary", { status = status, modified = year .. "-02-01" })
+        f:flush()
+    end
+    local before = count()
+    archived("old1", "complete", root .. "/comics/long gone.cbz")
+    archived("old2", "reading", root .. "/comics/not finished.cbz")
+    archived("h8", "complete", root .. "/comics/eight under another name.epub")
+    scan()
+    ok(count() == before + 1, "a finished book deleted long ago is found in KOReader's archive (" .. count() - before .. ")")
+    Finished.remove(root .. "/comics/long gone.cbz")
+    scan()
+    ok(count() == before, "and stays off once the reader takes it off")
+    G_reader_settings:delSetting("document_metadata_arc_folder")
+end
+
 -- the goal tab with deleted books on its shelf
 do
     local History = require("solarui/screens/history")

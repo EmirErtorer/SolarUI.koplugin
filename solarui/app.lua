@@ -684,7 +684,9 @@ function App.bookClosed(path)
     if path then
         Books.forget(path)
         Covers.forget(path)
+        noteClosed()   -- (another one still waiting)
         closed_book = path
+        UIManager:nextTick(noteClosed)
     end
     Stats.invalidate()
     if host and host.invisible then revealIfLeft() end
