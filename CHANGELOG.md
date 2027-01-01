@@ -23,9 +23,9 @@ Much faster, lighter and steadier: this version is all about the lags, freezes a
 
 ### Changed
 
-- **Starts much faster.** Home comes up well before KOReader's own file list would, and statistics are not added up from the beginning at every start.
+- **Starts much faster.** Artwork is kept ready between starts, and statistics are not added up from the beginning at every start.
 - **Home appears sooner when you leave a book**, and your progress is saved right after.
-- **Covers of new books appear within a second or two**, the page you are looking at first. They used to wait until all of them were read.
+- **Covers of new books appear as they are read**, the page you are looking at first. They used to wait until all of them were done.
 - **The library is quick with thousands of books:** search, sorting and groups answer at once, and the next page is ready before you turn to it.
 - **Only what changed is drawn again** for a tap, a notice, a slider or the clock, so the screen flashes less.
 - **Uses much less memory**, most of all while you read.
