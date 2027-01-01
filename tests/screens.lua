@@ -129,6 +129,26 @@ if next(only) == nil or only.history then
     end
 end
 
+-- KOReader takes a window with a field named "toast" for a passing notice: it sends the
+-- touches on to what is hidden under it and opens books below it, so the window must never have one
+do
+    local Host = require("solarui/host")
+    local host = Host:new({})
+    host.notice = require("solarui/ui/dialog").toast("a notice")
+    host:relayout()
+    local bb = Kit.canvas()
+    host:paintTo(bb, 0, 0)
+    bb:free()
+    Kit.ok(host.toast == nil, "a notice does not make the window a KOReader toast")
+    -- touches made before something new was painted are dropped, ones from another clock are not
+    local time = require("ui/time")
+    host.fresh = true
+    bb = Kit.canvas(); host:paintTo(bb, 0, 0); bb:free()
+    Kit.ok(host:stale({ time = time.now() - time.s(1) }), "a touch made before the new screen was painted is dropped")
+    Kit.ok(not host:stale({ time = time.now() + 1 }), "a touch made after it is taken")
+    Kit.ok(not host:stale({ time = time.now() - time.s(5000) }), "a touch screen with a clock of its own still works")
+end
+
 local cut = {}
 for text in pairs(truncated) do cut[#cut + 1] = text end
 table.sort(cut)
