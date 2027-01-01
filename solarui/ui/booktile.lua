@@ -42,13 +42,13 @@ function BookTile.gone(b, h, on_tap)
 end
 
 -- Build a folder tile w x h: the cover of `first` (its first book, or nil
--- when it has none) stacked as a folder, `count` books inside.
-function BookTile.folder(folder, _w, h, count, on_tap, first)
+-- when it has none) stacked as a folder, `count` books inside. `ready`: see build.
+function BookTile.folder(folder, _w, h, count, on_tap, first, ready)
     local th = Theme.get()
     local title_h = th.space.xs + Theme.text("small").height
     return Layout.Column:new({ gap = th.space.xs, on_tap = on_tap, children = {
         Cover:new({ path = first, title = not first and folder.name or nil, height = h - title_h - Theme.px(4) - th.space.xs,
-            folder = true, stack = first ~= nil, count = count }),
+            folder = true, stack = first ~= nil, count = count, ready = ready }),
         Label:new({ text = folder.name, kind = "small" }),
         Layout.Spacer:new({ height = Theme.px(4) }),
     } })

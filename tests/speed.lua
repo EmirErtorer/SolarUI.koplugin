@@ -316,4 +316,34 @@ do
     package.loaded["solarui/data/extraction"] = nil
 end
 
+-- a screen got ready at home: everything on it is painted once, in slices, and one failing element stops nothing
+do
+    local Warm = require("solarui/ui/warm")
+    local UIManager = require("ui/uimanager")
+    local schedule, later = UIManager.scheduleIn, {}
+    UIManager.scheduleIn = function(_, _s, fn) later[#later + 1] = fn end
+    local painted, done, left, home = {}, 0, 0, true
+    local function leaf(name, path) return { path = path, paint = function() painted[#painted + 1] = name end } end
+    local function build()
+        return { paint = function() painted[#painted + 1] = "all" end, children = { leaf("a", "/a.epub"), { paint = function() end, child = leaf("b") },
+            { paint = function() error("no") end }, leaf("c", "/c.epub") } }
+    end
+    local function finish() while #later > 0 do table.remove(later, 1)() end end
+    Warm.run(Warm.screen({ "solarui/ui/grid" }, build), function() return home end, function() done = done + 1 end, function() left = left + 1 end)
+    finish()
+    Kit.ok(table.concat(painted, " ") == "a b c all" and done == 1, "a screen is painted element by element, then as a whole: " .. table.concat(painted, " "))
+    Kit.ok(Warm.only({ "/a.epub", "/c.epub" }) and not Warm.only({ "/a.epub", "/x.epub" }), "its books are known")
+    home, painted = false, {}
+    Warm.run(Warm.screen({}, build), function() return home end, nil, function() left = left + 1 end)
+    finish()
+    Kit.ok(#painted == 0 and left == 1, "it stops when the reader goes somewhere else")
+    UIManager.scheduleIn = schedule
+end
+
+-- a folder's cover is kept on disk like a book's
+do
+    local tile = require("solarui/ui/booktile").folder({ name = "Shelf" }, 100, 160, 3, function() end, "/a/b.epub", true)
+    Kit.ok(tile.children[1].ready == true, "a folder's cover is kept for the next start")
+end
+
 Kit.finish("speed")

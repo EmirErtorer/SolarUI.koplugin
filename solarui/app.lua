@@ -20,6 +20,7 @@ local Perf = require("solarui/perf")
 local Settings = require("solarui/settings")
 local Stats = require("solarui/data/stats")
 local Theme = require("solarui/theme")
+local Warm = require("solarui/ui/warm")
 local Dialog = require("solarui/ui/dialog")
 local TextInput = require("solarui/ui/textinput")
 local Clip = require("solarui/ui/clip")
@@ -395,13 +396,26 @@ local function prewarm()
     end)
 end
 
+-- Get the first page of the library ready while home sits idle, so opening it
+-- copies covers instead of making them; then the garden.
+local LIBRARY_MODULES = { "solarui/data/libgroups", "solarui/ui/booktile", "solarui/ui/grid", "solarui/ui/listrow", "solarui/ui/pager",
+    "solarui/screens/frame", "solarui/screens/libmenu", "solarui/screens/library" }
+function App.warmLibrary(done)
+    local function atHome() return onTop() and App.current().id == "home" end
+    Warm.run(Warm.screen(LIBRARY_MODULES, function()
+        local w, h = Screen:getWidth(), Screen:getHeight()
+        local root = make("library"):build({ w = w, h = h })
+        root:layout(w, h)
+        return root
+    end), atHome, done, done)
+end
+
 -- Draw the garden's backdrop while home sits idle, a drawing at a time, so
 -- opening the garden is a copy. It waits while anything else is on the screen.
 local warming = false
 function App.warmGarden()
     if warming then return end
     local Scene = require("solarui/ui/scene")
-    local time = require("ui/time")
     local ok, scene, root = pcall(function()
         return require("solarui/screens/garden").warmScene({ w = Screen:getWidth(), h = Screen:getHeight() })
     end)
@@ -413,25 +427,15 @@ function App.warmGarden()
         for _i, it in ipairs(Art.pending(scene.items)) do jobs[#jobs + 1] = function() Art.draw_piece(it) end end
     end
     for _i, job in ipairs(Scene.spriteJobs(root)) do jobs[#jobs + 1] = job end
-    local function step()
-        if not onTop() then
-            -- a book or a dialog is over home: try again in a while
-            warming = false
-            return UIManager:scheduleIn(20, function() App.warmGarden() end)
-        end
-        -- as many drawings as fit in a short slice, then back to the touch screen for a moment
-        local t0 = time.now()
-        local ran = false
-        while #jobs > 0 and time.to_ms(time.since(t0)) < 60 do
-            table.remove(jobs, 1)()
-            ran = true
-        end
-        if ran or #jobs > 0 then return UIManager:scheduleIn(.1, step) end
+    jobs[#jobs + 1] = function()
         scene:prepare(Screen.bb:getType())
         Art.dropPieces()
-        warming = false
     end
-    UIManager:scheduleIn(.15, step)
+    Warm.run(jobs, onTop, function() warming = false end, function()
+        -- a book or a dialog is over home: try again in a while
+        warming = false
+        UIManager:scheduleIn(20, function() App.warmGarden() end)
+    end)
 end
 
 -- The companion has noticed the reading done since SolarUI was last open (a
@@ -470,11 +474,16 @@ function App.indexLibrary(again)
 end
 
 -- Work done once the screen is up, so it never delays the first paint.
+local WARM_S = 0.4   -- seconds before the library is got ready
 function App.afterShow()
     prewarm()
     App.indexLibrary()
     UIManager:scheduleIn(1, function() App.companionNews() end)
-    UIManager:scheduleIn(5, function() if onTop() then App.warmGarden() end end)
+    UIManager:scheduleIn(WARM_S, function()
+        App.warmLibrary(function()
+            UIManager:scheduleIn(2, function() if onTop() then App.warmGarden() end end)
+        end)
+    end)
     if not update_started then
         -- once a session: tidy up after an update, and the daily check
         update_started = true
@@ -491,7 +500,9 @@ function App.afterShow()
                 for _i, p in ipairs(paths) do App.coverChanged(p) end
                 if not App.isOpen() then return end
                 -- (books of the next page only: what is on the screen stays as it is)
-                if Ahead.only(paths) then getAhead() else App.update() end
+                if Ahead.only(paths) then getAhead()
+                elseif App.current().id == "home" and Warm.only(paths) then App.warmLibrary()
+                else App.update() end
             end)
         end
     end)
