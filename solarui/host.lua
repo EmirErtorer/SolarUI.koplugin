@@ -176,6 +176,14 @@ local function box(el)
 end
 Host.box = box
 
+-- Hide the window while a book is open over it, or bring it back. Hidden, it
+-- does not count as covering the screen: were it ever left on top, KOReader
+-- would paint nothing under it, and the screen would stay as it was.
+function Host:setHidden(hidden)
+    self.invisible = hidden
+    self.covers_fullscreen = not hidden
+end
+
 -- Flash the element inverted at once, run its action, then repaint the area
 -- the flash covered (whatever the action redrew).
 function Host:press(el, handler)

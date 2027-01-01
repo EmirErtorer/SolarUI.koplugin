@@ -266,4 +266,54 @@ do
     end
 end
 
+-- new books are read a few at a time, the page asked for last first, and shown as they come
+do
+    package.loaded["solarui/data/extraction"] = nil
+    local Extraction = require("solarui/data/extraction")
+    local UIManager = require("ui/uimanager")
+    local schedule, tick, later = UIManager.scheduleIn, UIManager.nextTick, {}
+    UIManager.scheduleIn = function(_, _s, fn) later[#later + 1] = fn end
+    UIManager.nextTick = function(_, fn) later[#later + 1] = fn end
+    -- what was scheduled so far runs, and not what that schedules
+    local function turn()
+        local now = later
+        later = {}
+        for _i, fn in ipairs(now) do fn() end
+    end
+    local batches, read, alive, forgotten, told, done = {}, {}, true, 0, {}, 0
+    local manager = { isExtractingInBackground = function() return alive end,
+        extractInBackground = function(_, files)
+            local b = {}
+            for i, f in ipairs(files) do b[i] = f.filepath end
+            batches[#batches + 1] = table.concat(b, " ")
+        end }
+    Extraction.setup({
+        manager = function() return manager end,
+        cached = function(p) return read[p] and { in_progress = 0 } or nil end,
+        forget = function(paths) forgotten = forgotten + #paths end,
+    })
+    Extraction.listen(function(paths) for _i, p in ipairs(paths) do told[#told + 1] = p end end)
+    for i = 1, 6 do Extraction.queue("a" .. i) end
+    Extraction.whenDone(function() done = done + 1 end)
+    turn()
+    Kit.ok(batches[1] == "a1 a2 a3 a4" and Extraction.busy(), "the first four go off together: " .. tostring(batches[1]))
+    Extraction.queue("b1")
+    Extraction.queue("b2")
+    Extraction.queue("a1")
+    read.a1 = true
+    turn()
+    turn()
+    Kit.ok(#told == 1 and told[1] == "a1", "a book is shown as soon as it was read, while the others still are")
+    read.a2, read.a3, read.a4 = true, true, true
+    turn()
+    Kit.ok(#told == 4 and batches[2] == "b1 b2 a5 a6", "the page asked for last comes before what is left: " .. tostring(batches[2]))
+    alive = false
+    turn()
+    Kit.ok(#told == 8 and forgotten == 8 and done == 1 and not Extraction.busy(), "it ends when the process does, read or not")
+    turn()
+    Kit.ok(#later == 0, "and nothing is left running")
+    UIManager.scheduleIn, UIManager.nextTick = schedule, tick
+    package.loaded["solarui/data/extraction"] = nil
+end
+
 Kit.finish("speed")

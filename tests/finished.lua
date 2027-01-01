@@ -271,7 +271,7 @@ end
 
 -- a damaged CoverBrowser cache, or a book that never gets read
 do
-    package.loaded["solarui/data/books"] = nil   -- (a new session)
+    package.loaded["solarui/data/books"], package.loaded["solarui/data/extraction"] = nil, nil   -- (a new session)
     local Books = require("solarui/data/books")
     local bim = require("bookinfomanager")
     local get, extract, busy = bim.getBookInfo, bim.extractInBackground, bim.isExtractingInBackground

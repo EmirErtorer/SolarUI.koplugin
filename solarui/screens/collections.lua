@@ -4,7 +4,7 @@
 
 local App = require("solarui/app")
 local Button = require("solarui/ui/button")
-local Books = require("solarui/data/books")
+local Extraction = require("solarui/data/extraction")
 local Collections = require("solarui/data/collections")
 local Controls = require("solarui/ui/controls")
 local Groups = require("solarui/data/libgroups")
@@ -135,7 +135,7 @@ function CollectionsScreen:seriesBody()
     local list = Groups.series()
     for _i, c in ipairs(list) do c.series = true end
     -- books whose details are still being read may add more: look again when done
-    Books.whenExtracted(function() if App.current() == self then App.update() end end)
+    Extraction.whenDone(function() if App.current() == self then App.update() end end)
     if #list == 0 then
         return EmptyState.build({ plant = "collections", title = _("No series yet"),
             text = _("A series appears here once books with a series in their details have been read.") })

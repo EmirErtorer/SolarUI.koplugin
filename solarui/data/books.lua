@@ -1,11 +1,11 @@
 -- Facts about book files: title, authors, series and description from
 -- CoverBrowser's cache, reading state from KOReader's book list cache. Books
--- the cache has not seen are read in the background and reported when done.
+-- the cache has not seen are read in the background (data/extraction.lua).
 
 local BookList = require("ui/widget/booklist")
 local CustomProps = require("solarui/data/customprops")
 local DocumentRegistry = require("document/documentregistry")
-local UIManager = require("ui/uimanager")
+local Extraction = require("solarui/data/extraction")
 local util = require("util")
 local _ = require("solarui/gettext")
 
@@ -16,16 +16,8 @@ local Books = {}
 Books.revision = 0
 
 local info_cache = {}     -- path -> facts
-local tries = {}          -- path -> times it was queued and still came back unread
-local waiting = {}        -- path -> true while queued for extraction
-local on_extracted = {}   -- callbacks for when background extraction ends
-local listeners = {}      -- callbacks for every end of background extraction
-local polling = false
 local NONE = {}           -- the genres of a book without any
 
--- A book that never gets read (no memory for the background process, a damaged
--- cache) is asked for this often a session: each time redraws the screen.
-local MAX_TRIES = 3
 local BULK = 30   -- books not known yet from which all are read at once
 
 -- A cache that cannot be read (damaged, or held by another program) is left
@@ -142,7 +134,7 @@ function Books.info(path)
         info = facts(path, bi)
     else
         info = { path = path, title = fileTitle(path), known = bi ~= nil }
-        if not bi and readable then Books.queue(path) end
+        if not bi and readable then Extraction.queue(path) end
     end
     info_cache[path] = withCustom(info, path)
     return info_cache[path]
@@ -208,62 +200,19 @@ end
 -- `live`, the settings of a book still open, gives its reading state anew.
 function Books.forget(path, live)
     Books.revision = Books.revision + 1
-    info_cache[path], tries[path] = nil, nil
+    info_cache[path] = nil
+    Extraction.retry(path)
     BookList.resetBookInfoCache(path)
     if live and BookList.setBookInfoCache then BookList.setBookInfoCache(path, live) end
 end
 
--- Check every second whether background extraction has ended.
-local function poll()
-    local m = bim()
-    if m and m:isExtractingInBackground() then
-        UIManager:scheduleIn(1, poll)
-        return
-    end
-    polling = false
-    if next(waiting) then Books.revision = Books.revision + 1 end
-    local done = {}
-    for path in pairs(waiting) do
-        info_cache[path] = nil
-        done[#done + 1] = path
-    end
-    waiting = {}
-    local callbacks = on_extracted
-    on_extracted = {}
-    for _i, fn in ipairs(callbacks) do fn(done) end
-    for _i, fn in ipairs(listeners) do fn(done) end
-end
-
--- Ask CoverBrowser to read a book's details in the background (batched to
--- the next tick so a whole screen's books go together).
-function Books.queue(path)
-    if waiting[path] or (tries[path] or 0) >= MAX_TRIES then return end
-    tries[path] = (tries[path] or 0) + 1
-    waiting[path] = true
-    if polling then return end
-    polling = true
-    UIManager:nextTick(function()
-        local m = bim()
-        if not m then polling = false; return end
-        local files = {}
-        for p in pairs(waiting) do
-            files[#files + 1] = { filepath = p, cover_specs = { max_cover_w = 600, max_cover_h = 900 } }
-        end
-        local ok, err = pcall(m.extractInBackground, m, files)
-        if not ok then require("logger").warn("SolarUI: reading books in the background:", err) end
-        UIManager:scheduleIn(1, poll)
-    end)
-end
-
--- Call fn(paths) every time background reading of books ends, whenever the
--- books were queued (covers that appear later must show up too).
-function Books.listen(fn)
-    listeners[#listeners + 1] = fn
-end
-
--- Call fn(paths) once the books queued now have been read.
-function Books.whenExtracted(fn)
-    if next(waiting) then on_extracted[#on_extracted + 1] = fn end
-end
+Extraction.setup({
+    manager = bim,
+    cached = function(path) return (Books.cached(path, false)) end,
+    forget = function(paths)
+        Books.revision = Books.revision + 1
+        for _i, path in ipairs(paths) do info_cache[path] = nil end
+    end,
+})
 
 return Books

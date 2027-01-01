@@ -9,6 +9,7 @@ local UIManager = require("ui/uimanager")
 local Ahead = require("solarui/ui/ahead")
 local Books = require("solarui/data/books")
 local Covers = require("solarui/data/covers")
+local Extraction = require("solarui/data/extraction")
 local Cutout = require("solarui/gfx/cutout")
 local Finished = require("solarui/data/finished")
 local Host = require("solarui/host")
@@ -61,6 +62,11 @@ local function onTop()
     local top = UIManager:getTopmostVisibleWidget()
     return host ~= nil and top == host
 end
+
+-- Get the next page of covers ready while the screen is just being looked at.
+local function getAhead()
+    Ahead.start(host.root, function() return onTop() and host.overlay == nil end)
+end
 App.onTop = onTop
 
 -- Make a screen instance from its module.
@@ -94,7 +100,7 @@ local function build()
             host:setRoot(root)
         end
     end)
-    Ahead.start(host.root, function() return onTop() and host.overlay == nil end)
+    getAhead()
 end
 
 -- Refresh kind for a new screen: a full flash every few screens clears
@@ -270,7 +276,7 @@ end
 -- home, and let go of the artwork while it is read.
 function App.bookOpened()
     if not host then return end
-    host.invisible = true
+    host:setHidden(true)
     Memory.restLater(function() return host == nil or host.invisible end)
 end
 
@@ -290,7 +296,7 @@ end
 function App.raise()
     if not host then return App.open() end
     noteClosed()
-    host.invisible = false
+    host:setHidden(false)
     if prepainted then
         -- home was painted before the book closed: put it back on top of the
         -- file browser KOReader just built, without painting it again
@@ -481,9 +487,11 @@ function App.afterShow()
     UIManager:nextTick(function()
         if not listening then
             listening = true
-            Books.listen(function(paths)
+            Extraction.listen(function(paths)
                 for _i, p in ipairs(paths) do App.coverChanged(p) end
-                if App.isOpen() then App.update() end
+                if not App.isOpen() then return end
+                -- (books of the next page only: what is on the screen stays as it is)
+                if Ahead.only(paths) then getAhead() else App.update() end
             end)
         end
     end)
