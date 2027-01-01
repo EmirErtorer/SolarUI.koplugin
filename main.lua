@@ -2,12 +2,53 @@
 -- opens SolarUI at boot when chosen, brings it back when a book closes, and
 -- offers menu entries and a gesture action to open it.
 
+-- SolarUI's modules load from compiled copies once made (see solarui/bccache.lua).
+do
+    local root = debug.getinfo(1, "S").source:gsub("^@", ""):match("^(.*)/main%.lua$")
+    local ok, BcCache = pcall(require, "solarui/bccache")
+    if root and ok then pcall(BcCache.install, root, require("datastorage"):getDataDir() .. "/cache/solarui-bytecode") end
+end
+
 local Dispatcher = require("dispatcher")
 local WidgetContainer = require("ui/widget/container/widgetcontainer")
 local _ = require("solarui/gettext")
 local T = require("ffi/util").template
 
 local START_WITH = "solarui"
+
+-- The start is over: the modules it loaded are kept together for the next one.
+local function packStart()
+    local BcCache = _G.package.loaded["solarui/bccache"]
+    if BcCache then pcall(BcCache.packStart) end
+end
+
+-- (KOReader closing within seconds of its start packs them then)
+do
+    local UIManager = require("ui/uimanager")
+    if not UIManager._solarui_packs_on_quit then
+        UIManager._solarui_packs_on_quit = true
+        local quit = UIManager.quit
+        UIManager.quit = function(...)
+            packStart()
+            return quit(...)
+        end
+    end
+end
+
+-- Switch LuaJIT's compiler back on (see below).
+local function resumeJit()
+    if jit then jit.on() end
+end
+
+-- A start straight to SolarUI home draws its first screen with LuaJIT's
+-- compiler paused: it compiles each loop the first time it runs often, and at
+-- start that costs more than running the few loops one screen needs as they
+-- are. The compiler is back as soon as home is up, and after a second at the
+-- latest whatever happens.
+if jit and G_reader_settings and G_reader_settings:readSetting("start_with") == START_WITH then
+    jit.off()
+    require("ui/uimanager"):scheduleIn(1, resumeJit)
+end
 
 local SolarUI = WidgetContainer:extend({
     name = "SolarUI",
@@ -52,9 +93,29 @@ function SolarUI.isHome()
     return G_reader_settings:readSetting("start_with") == START_WITH
 end
 
+-- Will home cover the file browser being built now? At the first start when
+-- SolarUI is the start screen, and when a book closes back to home (the same
+-- choice onShow makes).
+local function homeWillCover()
+    if not require("solarui/twin").mine() then return false end
+    if book_closed then
+        local App = _G.package.loaded["solarui/app"]
+        return (App and App.isOpen()) or require("solarui/settings").get("home_active", false) or SolarUI.isHome()
+    end
+    return not booted and SolarUI.isHome()
+end
+
 -- Hook into KOReader when the file browser or the reader starts.
 function SolarUI:init()
     registerStartWith()
+    if not self.ui.document then
+        local ok, err = pcall(function()
+            local LazyFM = require("solarui/lazyfm")
+            LazyFM.install()
+            LazyFM.arm(homeWillCover())
+        end)
+        if not ok then require("logger").warn("SolarUI file browser:", err) end
+    end
     self.ui.menu:registerToMainMenu(self)
     self:onDispatcherRegisterActions()
     -- KOReader's own windows in SolarUI's style (each kind has a switch in Settings)
@@ -104,6 +165,19 @@ function SolarUI:onShow()
     book_closed = false
     local first = not booted
     booted = true
+    local LazyFM = require("solarui/lazyfm")
+    LazyFM.arm(false)
+    if first then
+        require("ui/uimanager"):tickAfterNext(resumeJit)
+        require("ui/uimanager"):scheduleIn(3, packStart)
+    end
+    self:comeBack(App, from_book, first)
+    -- the browser left without its list is on the screen after all
+    if not App.isOpen() then LazyFM.fill() end
+end
+
+-- Open or raise home over the file browser when it is where the reader wants to be.
+function SolarUI:comeBack(App, from_book, first)
     -- (with its twin installed too, only the one in charge comes back or starts)
     if not require("solarui/twin").mine() then return end
     if from_book then
@@ -122,6 +196,7 @@ end
 -- The book is ready: hide SolarUI's window under it (without loading SolarUI
 -- when it is unused).
 function SolarUI:onReaderReady()
+    require("ui/uimanager"):scheduleIn(3, packStart)   -- (a start straight into a book)
     local App = _G.package.loaded["solarui/app"]
     if App then App.bookOpened() end
 end
@@ -143,7 +218,7 @@ end
 
 -- Close SolarUI on Exit too, or a window is left and KOReader never quits.
 function SolarUI:onExit()
-    require("solarui/app").close()
+    require("solarui/app").close(true)
     require("solarui/settings").flush()
 end
 

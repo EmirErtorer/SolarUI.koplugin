@@ -3,6 +3,7 @@
 -- and toasts, ticks the clock, and hands books to the reader and back.
 
 local Device = require("device")
+local Event = require("ui/event")
 local Geom = require("ui/geometry")
 local UIManager = require("ui/uimanager")
 local Books = require("solarui/data/books")
@@ -226,10 +227,20 @@ end
 -- (Not at the moment it closes: KOReader writes its sidecar just after.)
 local function noteClosed()
     if not closed_book then return end
-    local path = closed_book
+    local path, before = closed_book, Finished.revision
     closed_book = nil
     local ok, err = pcall(function() Finished.note(path); Finished.save() end)
     if not ok then require("logger").warn("SolarUI finished books:", err) end
+    return Finished.revision ~= before
+end
+
+-- The same a moment later, when its sidecar is written; the numbers on the screen follow.
+local function noteLater(path)
+    noteClosed()   -- (another one still waiting)
+    closed_book = path
+    UIManager:nextTick(function()
+        if noteClosed() and onTop() then App.update() end
+    end)
 end
 
 -- Open SolarUI at a screen (home by default), on top of everything.
@@ -328,8 +339,8 @@ function App.realClose(ui, file)
     if ok and host then host.ignore_before = now end
 end
 
--- Leave the open book for home at once: progress is saved and home painted
--- first. Then KOReader closes the book and rebuilds its file browser under
+-- Leave the open book for home at once: home is painted first, with the
+-- progress the book has now, and the files are written after. Then KOReader closes the book and rebuilds its file browser under
 -- home (without a full-screen flash), so going home takes one paint; with
 -- parking on, the book is only put away and stays open until it is needed.
 function App.homeFromBook(ui)
@@ -340,13 +351,21 @@ function App.homeFromBook(ui)
     if #(UIManager._refresh_func_stack or {}) > 0 then UIManager:forceRePaint() end
     local file = ui.document and ui.document.file
     local Park = require("solarui/park")
+    ui:handleEvent(Event:new("SaveSettings"))   -- (the book's settings take its progress, in memory)
     local parked = Park.park(ui)
-    if not parked then ui:saveSettings() end
-    App.bookClosed(file)
+    App.bookClosed(file, ui.doc_settings)
     App.setHome(true)
     App.raise()
     UIManager:forceRePaint()
-    if parked then return end
+    if parked then
+        -- home is up: now the files are written, as KOReader does it (see ReaderUI:saveSettings, whose event was sent above)
+        local DocSettings = require("docsettings")
+        if DocSettings.saveSettingsArcFile then DocSettings.saveSettingsArcFile(ui.doc_settings, nil, true) end
+        ui.doc_settings:flush()
+        G_reader_settings:flush()
+        if file then noteLater(file) end
+        return
+    end
     prepainted = true
     UIManager:nextTick(function() App.realClose(ui, file) end)
 end
@@ -472,10 +491,12 @@ function App.coverChanged(path)
     Cutout.forget(path)
 end
 
--- Close SolarUI and show what is under it (the file browser).
-function App.close()
+-- Close SolarUI and show what is under it (the file browser, which makes its
+-- list now if home kept it waiting); `quitting` when KOReader is exiting.
+function App.close(quitting)
     if not host then return end
     if clock_timer then UIManager:unschedule(clock_timer); clock_timer = nil end
+    if not quitting then require("solarui/lazyfm").fill() end
     UIManager:close(host, "ui")
     host, stack = nil, {}
     Covers.forget()
@@ -699,14 +720,13 @@ function App.flash(card)
     host.overlay = nil
 end
 
--- A book was closed: what SolarUI knows about it is stale.
-function App.bookClosed(path)
+-- A book was closed: what SolarUI knows about it is stale. `live`, the
+-- settings of a book going under home, stand in for its sidecar, not written yet.
+function App.bookClosed(path, live)
     if path then
-        Books.forget(path)
+        Books.forget(path, live)
         if Covers.missing(path) then App.coverChanged(path) end   -- (one may have been found since)
-        noteClosed()   -- (another one still waiting)
-        closed_book = path
-        UIManager:nextTick(noteClosed)
+        if not live then noteLater(path) end
     end
     Stats.invalidate()
     if host and host.invisible then revealIfLeft() end

@@ -76,7 +76,8 @@ end
 -- message kept off the screen, so the card stays alone. Anything else shown on
 -- the way (a question about restoring the book's notes) is let through.
 function Opening.silenced(path, show)
-    local abbreviated = filemanagerutil.abbreviate(path)
+    -- (KOReader wraps the path for right to left text; compared without that, a book in a folder let the message through)
+    local abbreviated = require("ui/bidi").filepath(filemanagerutil.abbreviate(path))
     local original = UIManager.show
     local function quiet(self, widget, ...)
         if widget and widget.timeout == 0 and type(widget.text) == "string" and widget.text:find(abbreviated, 1, true) then
