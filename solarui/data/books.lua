@@ -21,10 +21,12 @@ local waiting = {}        -- path -> true while queued for extraction
 local on_extracted = {}   -- callbacks for when background extraction ends
 local listeners = {}      -- callbacks for every end of background extraction
 local polling = false
+local NONE = {}           -- the genres of a book without any
 
 -- A book that never gets read (no memory for the background process, a damaged
 -- cache) is asked for this often a session: each time redraws the screen.
 local MAX_TRIES = 3
+local BULK = 30   -- books not known yet from which all are read at once
 
 -- CoverBrowser's book info cache, or nil when that plugin is off.
 local function bim()
@@ -76,12 +78,21 @@ function Books.genres(keywords)
     return out
 end
 
--- The details the book itself holds, from CoverBrowser's cache.
-local function original(bi)
+-- The details the book itself holds, from CoverBrowser's cache (read when
+-- asked for, not kept: only the editor needs them).
+function Books.original(path)
+    local bi = Books.cached(path, false)
+    if not (bi and bi.has_meta) then return {} end
     return {
         title = bi.title, authors = bi.authors, series = bi.series, series_index = bi.series_index,
         keywords = bi.keywords, language = bi.language, description = bi.description, pages = bi.pages,
     }
+end
+
+-- The book's description, or nil (the longest of its details by far, so it is
+-- not kept with the others: only the page of one book shows it).
+function Books.description(path)
+    return Books.info(path).custom.description or Books.original(path).description
 end
 
 -- Lay the reader's own changes over a book's details.
@@ -93,38 +104,76 @@ local function withCustom(info, path)
         elseif key == "series_index" then info.series_index = tonumber(value) or value
         else info[key] = value end
     end
-    info.genres = Books.genres(info.keywords)
+    info.genres = info.keywords and Books.genres(info.keywords) or NONE
     info.custom = custom
     return info
 end
 
--- Title, author, series, genres, pages and description of a book. `custom`
--- holds what the reader changed, `original` what the book itself says.
+-- A book's facts from a row of CoverBrowser's cache.
+local function facts(path, bi)
+    return {
+        path = path,
+        title = (bi.title and bi.title ~= "") and bi.title or fileTitle(path),
+        author = firstAuthor(bi.authors),
+        authors = bi.authors,
+        series = bi.series,
+        series_index = bi.series_index,
+        keywords = bi.keywords,
+        pages = bi.pages,
+        language = bi.language,
+        known = true,
+    }
+end
+
+-- Title, author, series, genres and pages of a book. `custom` holds what the
+-- reader changed (see also Books.original and Books.description).
 function Books.info(path)
     local info = info_cache[path]
     if info then return info end
     local bi, readable = Books.cached(path, false)
     if bi and bi.has_meta then
-        info = {
-            path = path,
-            title = (bi.title and bi.title ~= "") and bi.title or fileTitle(path),
-            author = firstAuthor(bi.authors),
-            authors = bi.authors,
-            series = bi.series,
-            series_index = bi.series_index,
-            keywords = bi.keywords,
-            pages = bi.pages,
-            description = bi.description,
-            language = bi.language,
-            original = original(bi),
-            known = true,
-        }
+        info = facts(path, bi)
     else
         info = { path = path, title = fileTitle(path), known = bi ~= nil }
         if not bi and readable then Books.queue(path) end
     end
     info_cache[path] = withCustom(info, path)
     return info_cache[path]
+end
+
+-- The facts of many books at once: what CoverBrowser's cache holds of them is
+-- read in one go, as a search or a grouping asks for every book there is.
+function Books.load(paths)
+    local missing = {}
+    for _i, p in ipairs(paths) do
+        if not info_cache[p] then missing[#missing + 1] = p end
+    end
+    local m = #missing > BULK and bim()
+    if not m or not m.db_location then return end
+    local ok, err = pcall(function()
+        local conn = require("lua-ljsqlite3/init").open(m.db_location, "ro")
+        local wanted = {}
+        for _i, p in ipairs(missing) do wanted[p] = true end
+        local read, res, n = pcall(conn.exec, conn, "SELECT directory, filename, title, authors, series, series_index, keywords, pages, language "
+            .. "FROM bookinfo WHERE in_progress = 0 AND has_meta IS NOT NULL")
+        conn:close()
+        if not read then error(res, 0) end
+        for i = 1, n or 0 do
+            local path = res[1][i] .. res[2][i]
+            if wanted[path] then
+                info_cache[path] = withCustom(facts(path, { title = res[3][i], authors = res[4][i], series = res[5][i], series_index = tonumber(res[6][i]),
+                    keywords = res[7][i], pages = tonumber(res[8][i]), language = res[9][i] }), path)
+            end
+        end
+    end)
+    if not ok then require("logger").warn("SolarUI: CoverBrowser's cache:", err) end
+end
+
+-- Only the status of `Books.state` (no table made: filters ask it of every book).
+function Books.status(path)
+    local bi = BookList.getBookInfo(path)
+    if not bi.been_opened or bi.status == "new" then return "new" end
+    return bi.status or "reading"
 end
 
 -- Reading state: { status, percent, pages, opened, annotated }. Status is
@@ -149,10 +198,12 @@ function Books.badge(path)
 end
 
 -- Forget what is known about a book (it was just read, moved or changed).
-function Books.forget(path)
+-- `live`, the settings of a book still open, gives its reading state anew.
+function Books.forget(path, live)
     Books.revision = Books.revision + 1
     info_cache[path], tries[path] = nil, nil
     BookList.resetBookInfoCache(path)
+    if live and BookList.setBookInfoCache then BookList.setBookInfoCache(path, live) end
 end
 
 -- Check every second whether background extraction has ended.
@@ -163,6 +214,7 @@ local function poll()
         return
     end
     polling = false
+    if next(waiting) then Books.revision = Books.revision + 1 end
     local done = {}
     for path in pairs(waiting) do
         info_cache[path] = nil

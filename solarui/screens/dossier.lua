@@ -114,13 +114,14 @@ function Dossier:build()
     } })
 
     -- the synopsis opens with a large initial, the rest of the text beside it
-    local text = info.description and util.htmlToPlainTextIfHtml(info.description) or _("No description in this book's details.")
+    local description = Books.description(path)
+    local text = description and util.htmlToPlainTextIfHtml(description) or _("No description in this book's details.")
     local initial
-    if info.description then
+    if description then
         initial = text:match("^%s*([%z\1-\127\194-\244][\128-\191]*)")
         if initial and initial:match("%w") then text = text:gsub("^%s*[%z\1-\127\194-\244][\128-\191]*", "", 1) else initial = nil end
     end
-    local body = ScrollText:new({ grow = true, text = text, color = info.description and "ink" or "muted", state = self.synopsis_page, on_turn = function() App.update() end })
+    local body = ScrollText:new({ grow = true, text = text, color = description and "ink" or "muted", state = self.synopsis_page, on_turn = function() App.update() end })
     local synopsis = Layout.Column:new({ grow = true, gap = th.space.s, children = {
         Section.title(_("Synopsis")),
         initial and Layout.Row:new({ grow = true, gap = th.space.xs, valign = "stretch", children = {

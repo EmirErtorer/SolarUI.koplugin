@@ -57,39 +57,48 @@ local function keysOf(kind, path)
     return out
 end
 
--- The groups of the whole library for a grouping: { key, name, count, first }
--- sorted by name (most recent first for "added").
-function Groups.list(kind)
+local made = {}   -- kind -> { books, revision, out }: each grouping as last made
+
+-- Every group of the library for a grouping: { key, name, count, first, books }
+-- sorted by name (most recent first for "added"). Kept until a book changes, as
+-- each page turned asks again.
+local function grouped(kind)
+    local all = Library.all()
+    local m = made[kind]
+    if m and m.all == all and m.revision == Books.revision then return m.out end
+    if kind == "author" or kind == "series" or kind == "genre" then Books.load(all) end
     local by_key, out = {}, {}
-    for _i, p in ipairs(Library.all()) do
+    for _i, p in ipairs(all) do
         for _j, k in ipairs(keysOf(kind, p)) do
             local key, name = k[1], k[2]
             local g = by_key[key]
             if not g then
-                g = { key = key, name = name, count = 0, first = p }
+                g = { key = key, name = name, count = 0, first = p, books = {}, low = key:lower() }
                 by_key[key] = g
                 out[#out + 1] = g
             end
             g.count = g.count + 1
+            g.books[g.count] = p
         end
     end
     table.sort(out, function(a, b)
         if kind == "added" then return a.key > b.key end
-        return a.key:lower() < b.key:lower()
+        return a.low < b.low
     end)
+    if kind == "series" then
+        for _i, g in ipairs(out) do table.sort(g.books, inSeriesOrder) end
+    end
+    made[kind] = { all = all, revision = Books.revision, out = out }
     return out
 end
+Groups.list = grouped
 
 -- The books of one group.
 function Groups.books(kind, key)
-    local out = {}
-    for _i, p in ipairs(Library.all()) do
-        for _j, k in ipairs(keysOf(kind, p)) do
-            if k[1] == key then out[#out + 1] = p; break end
-        end
+    for _i, g in ipairs(grouped(kind)) do
+        if g.key == key then return g.books end
     end
-    if kind == "series" then table.sort(out, inSeriesOrder) end
-    return out
+    return {}
 end
 
 -- A book's place in its series (the number from its metadata, 0 when it has none).
@@ -106,9 +115,7 @@ end
 
 -- The books of one series by name, in series order.
 function Groups.seriesBooks(name)
-    local out = Groups.books("series", name)
-    table.sort(out, inSeriesOrder)
-    return out
+    return Groups.books("series", name)
 end
 
 -- Every series the books' own metadata names: { name, title, books } with the
@@ -117,7 +124,7 @@ function Groups.series()
     local out = {}
     for _i, g in ipairs(Groups.list("series")) do
         if g.key ~= "~" and g.count > 1 then
-            out[#out + 1] = { name = g.key, title = g.name, books = Groups.seriesBooks(g.key) }
+            out[#out + 1] = { name = g.key, title = g.name, books = g.books }
         end
     end
     return out

@@ -305,8 +305,8 @@ function Library:cell(item, w, h, as_list)
             return ListRow.build({ icon = "folder", title = f.name, meta = f.virtual and string.format(_.n("%d book", "%d books", f.count), f.count) or _("Folder"),
                 height = h, on_tap = open, on_hold = hold })
         end
-        local inside = not f.virtual and Data.list(path).books
-        local tile = BookTile.folder(f, w, h, f.virtual and f.count or #inside, open, f.virtual and f.first or inside[1])
+        local inside = f.virtual and f or Data.inside(path)
+        local tile = BookTile.folder(f, w, h, inside.count, open, inside.first)
         tile.on_hold = hold
         return tile
     end
