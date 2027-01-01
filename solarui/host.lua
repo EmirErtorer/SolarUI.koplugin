@@ -9,6 +9,7 @@ local InputContainer = require("ui/widget/container/inputcontainer")
 local UIManager = require("ui/uimanager")
 local logger = require("logger")
 local time = require("ui/time")
+local Clip = require("solarui/ui/clip")
 local Paint = require("solarui/gfx/paint")
 local Perf = require("solarui/perf")
 local Theme = require("solarui/theme")
@@ -55,9 +56,14 @@ function Host:relayout()
     local w, h = Screen:getWidth(), Screen:getHeight()
     self.dimen.w, self.dimen.h = w, h
     if self.root then self.root:layout(w, h) end
-    if self.overlay then self.overlay:layout(self.overlay:naturalWidth() or w, nil) end
-    if self.notice then self.notice:layout(nil, nil) end
+    self:layoutOverlays()
     self.laid_w, self.laid_h = w, h
+end
+
+-- Lay out only the overlay and the notice (the screen under them stays as laid out).
+function Host:layoutOverlays()
+    if self.overlay then self.overlay:layout(self.overlay:naturalWidth() or self.dimen.w, nil) end
+    if self.notice then self.notice:layout(nil, nil) end
 end
 
 -- Show a new element tree.
@@ -99,6 +105,24 @@ function Host:toastPos()
     return x, y
 end
 
+-- The screen area of the dialog and the notice together, or nil (`with` a box to add).
+function Host:floatingBox(with)
+    local box = self:overlayBox()
+    if with then box = box and box:combine(with) or with end
+    if self.notice then
+        local x, y = self:toastPos()
+        local n = Geom:new({ x = x, y = y, w = self.notice.w, h = self.notice.h })
+        box = box and box:combine(n) or n
+    end
+    return box
+end
+
+-- Can a part of the window be painted alone: is the rest as it was painted last?
+function Host:canPaintPart()
+    return not self.invisible and self.root ~= nil and self.root.x ~= nil
+        and self.laid_w == Screen:getWidth() and self.laid_h == Screen:getHeight()
+end
+
 -- Paint background, screen, overlay and toast (timed), unless invisible.
 function Host:paintTo(bb, x, y)
     if self.invisible then return end
@@ -111,8 +135,11 @@ function Host:paintAll(bb, x, y)
     if self.laid_w ~= Screen:getWidth() or self.laid_h ~= Screen:getHeight() then
         if self.on_resize then self.on_resize() else self:relayout() end
     end
-    Paint.fill(bb, x, y, self.dimen.w, self.dimen.h, Theme.get().c.bg)
-    if self.root then self.root:paint(bb, x, y) end
+    -- (with `only_floating` the screen shows the rest as it is)
+    if not self.only_floating then
+        Paint.fill(bb, x, y, self.dimen.w, self.dimen.h, Theme.get().c.bg)
+        if self.root then Clip.paint(self.root, bb, x, y) end
+    end
     if self.overlay then
         -- a hard offset shadow lifts a centred dialog off the screen behind it
         local ox, oy = self:overlayPos()
@@ -126,7 +153,7 @@ function Host:paintAll(bb, x, y)
                 Paint.fill(bb, x + ox + off, y + oy + off, o.w, o.h, th.c.ink)
             end
         end
-        o:paint(bb, x + ox, y + oy)
+        Clip.paint(o, bb, x + ox, y + oy)
     end
     if self.notice then
         local tx, ty = self:toastPos()
@@ -169,7 +196,7 @@ function Host:press(el, handler)
         -- the flash is always cleared, even when the action redrew only part of the screen
         -- (a dialog refreshes just its own box, which may leave the pressed element's edge inverted);
         -- on a dark screen a small flash over the button clears its trace
-        UIManager:setDirty(self, Theme.isDark() and "flashui" or "ui", d)
+        Clip.refresh(self, Theme.isDark() and "flashui" or "ui", d)
     end
     -- a window the action opened is painted before the next touch of a quick row of taps
     -- reaches it: KOReader's own have no places to tap until then, and end in an error

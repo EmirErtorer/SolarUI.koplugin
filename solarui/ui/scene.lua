@@ -6,6 +6,7 @@
 
 local Art = require("solarui/gfx/art")
 local ArtView = require("solarui/ui/artview")
+local Clip = require("solarui/ui/clip")
 local Element = require("solarui/ui/element")
 local Label = require("solarui/ui/label")
 local Layout = require("solarui/ui/layout")
@@ -323,10 +324,10 @@ end
 
 -- Paint the backdrop, then the elements.
 function Scene:paint(bb, x, y)
-    self.x, self.y = x, y
+    self.x, self.y = Clip.place(x, y)
     Art.slot = self.slot
     Art.layer(self.slot, bb, x, y, self.w, self.h, self.items, self:signature(), self.fade)
-    for _i, c in ipairs(self.children) do c:paint(bb, x + c.sx, y + c.sy) end
+    for _i, c in ipairs(self.children) do Clip.paint(c, bb, x + c.sx, y + c.sy) end
     Art.slot = nil
 end
 

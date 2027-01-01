@@ -4,6 +4,7 @@
 -- rebuilds and learns how many pages there are from on_layout(pages, page),
 -- so swipes and the page keys can turn them too.
 
+local Clip = require("solarui/ui/clip")
 local Element = require("solarui/ui/element")
 local Theme = require("solarui/theme")
 
@@ -63,13 +64,13 @@ end
 
 -- Paint the page's items from the top and the paging row at the bottom.
 function PagedColumn:paint(bb, x, y)
-    self.x, self.y = x, y
+    self.x, self.y = Clip.place(x, y)
     local cy = y
     for _i, c in ipairs(self.children) do
         if c == self.pager then
-            c:paint(bb, x, y + self.h - c.h)
+            Clip.paint(c, bb, x, y + self.h - c.h)
         else
-            c:paint(bb, x, cy)
+            Clip.paint(c, bb, x, cy)
             cy = cy + c.h + self.gap
         end
     end

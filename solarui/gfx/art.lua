@@ -159,6 +159,8 @@ local function rasterise(name, w, h, vw, vh, param, exact)
     if inMono(name) then body = monochrome(body, Natural.drawing(name) == "animal_yuzsuz") end
     f:write(Svg.document(W, H, string.format('<g transform="translate(%.2f %.2f) scale(%.4f)">%s</g>', ox, oy, zoom, body)))
     f:close()
+    -- (a start pauses LuaJIT's compiler, see main.lua: working on a drawing's pixels needs it)
+    if jit then jit.on() end
     local bb = RenderImage:renderSVGImageFile(scratch(), W, H, 1)
     if not bb then return nil end
     if exact then return bb, 0, 0, false end

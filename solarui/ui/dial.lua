@@ -47,7 +47,7 @@ local function geometry(side)
     local inner = r - width
     local half = math.floor((inner - 6) * 0.70)
     local cell = math.floor(2 * half / CELLS)
-    return { cx = math.floor(side / 2), cy = math.floor(side / 2), r = r, inner = inner, width = width, cell = cell, half = cell * CELLS / 2 }
+    return { cx = math.floor(side / 2), cy = math.floor(side / 2), r = r, inner = inner, width = width, cell = cell, half = math.ceil(cell * CELLS / 2) }   -- (whole pixels, whatever part of the screen is painted)
 end
 
 -- The picture of the hue ring, on the page colour.
@@ -106,10 +106,11 @@ function Dial:draw(bb, x, y)
     -- the marker on the ring at the hue
     local a = math.rad(self.hue)
     local mr = g.r - g.width / 2
-    local mx, my = x + g.cx + mr * math.sin(a), y + g.cy - mr * math.cos(a)
     local m = math.floor(g.width * 0.9)
-    Paint.frame(bb, math.floor(mx - m / 2) - 1, math.floor(my - m / 2) - 1, m + 2, m + 2, 4, th.c.bg)
-    Paint.frame(bb, math.floor(mx - m / 2), math.floor(my - m / 2), m, m, 2, th.c.ink)
+    local mx = x + math.floor(g.cx + mr * math.sin(a) - m / 2 + .001)
+    local my = y + math.floor(g.cy - mr * math.cos(a) - m / 2 + .001)
+    Paint.frame(bb, mx - 1, my - 1, m + 2, m + 2, 4, th.c.bg)
+    Paint.frame(bb, mx, my, m, m, 2, th.c.ink)
 end
 
 -- A tap: on the ring it sets the hue, on a cell the saturation and brightness.

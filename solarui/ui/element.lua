@@ -2,6 +2,8 @@
 -- paints at an absolute position. Elements with on_tap or on_hold answer
 -- gestures through the host's hit test; containers keep `children`.
 
+local Clip = require("solarui/ui/clip")
+
 local Element = {}
 Element.__index = Element
 
@@ -40,7 +42,7 @@ function Element:draw(_bb, _x, _y) end
 
 -- Paint the element and its children with its top-left at (x, y).
 function Element:paint(bb, x, y)
-    self.x, self.y = x, y
+    self.x, self.y = Clip.place(x, y)
     self:draw(bb, x, y)
 end
 

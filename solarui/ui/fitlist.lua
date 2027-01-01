@@ -5,6 +5,7 @@
 -- row. make(i, height, factor) builds row i at that height; factor is the
 -- height over `base`, for things that scale with it (a thumbnail).
 
+local Clip = require("solarui/ui/clip")
 local Element = require("solarui/ui/element")
 
 local FitList = Element:extend({ min = 0.88, max = 1.12, gap = 0 })
@@ -33,10 +34,10 @@ end
 
 -- Paint the children from the top.
 function FitList:paint(bb, x, y)
-    self.x, self.y = x, y
+    self.x, self.y = Clip.place(x, y)
     local cy = y
     for _i, c in ipairs(self.children) do
-        c:paint(bb, x, cy)
+        Clip.paint(c, bb, x, cy)
         cy = cy + c.h + self.gap
     end
 end

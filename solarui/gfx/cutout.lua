@@ -68,6 +68,7 @@ end
 -- A new w x h picture: `paint(buf)` paints it and returns the boxes
 -- { { x, y, w, h }, ... } where drawing `shape` lets it show. The caller frees it.
 function Cutout.make(w, h, shape, paint)
+    if jit then jit.on() end   -- (paused during a start, see main.lua)
     local bb = Blitbuffer.new(w, h, Blitbuffer.TYPE_BBRGB32)
     local boxes = paint(bb)
     Alpha.clear(bb)

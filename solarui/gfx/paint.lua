@@ -9,12 +9,35 @@ local Paint = {}
 
 local floor = math.floor
 
+local view_w, view_h   -- the size of the part of the screen being painted (see Paint.view)
+
 -- Fill a rectangle with a theme colour (grey or RGB).
-local function fill(bb, x, y, w, h, c)
+local fill
+function fill(bb, x, y, w, h, c)
     if w <= 0 or h <= 0 then return end
+    if view_w then
+        -- (never the full width or height of a view in one go: KOReader fills such rows as one
+        -- piece of memory, and would paint over what lies beside the view)
+        if x <= 0 and x + w >= view_w and view_w > 1 then
+            local left = math.floor(view_w / 2) - x
+            fill(bb, x, y, left, h, c)
+            return fill(bb, x + left, y, w - left, h, c)
+        end
+        if y <= 0 and y + h >= view_h and view_h > 1 then
+            local top = math.floor(view_h / 2) - y
+            fill(bb, x, y, w, top, c)
+            return fill(bb, x, y + top, w, h - top, c)
+        end
+    end
     if Color.isRGB(c) then bb:paintRectRGB32(x, y, w, h, c) else bb:paintRect(x, y, w, h, c) end
 end
 Paint.fill = fill
+
+-- What is painted from here on goes to a w x h view of the screen, or (no
+-- arguments) to a whole buffer again. A view is two pixels wide and high at least.
+function Paint.view(w, h)
+    view_w, view_h = w, h
+end
 
 -- Outline a rectangle with lines `t` pixels thick.
 function Paint.frame(bb, x, y, w, h, t, c)

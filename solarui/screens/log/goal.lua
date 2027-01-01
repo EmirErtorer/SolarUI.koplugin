@@ -99,7 +99,7 @@ function GoalTab.build(screen)
     if #shelf == 0 then
         body[#body + 1] = Label:new({ grow = true, text = _("No books finished this year. Mark a book as done and it shelves here."), kind = "small", color = "muted", lines = 3 })
     else
-        body[#body + 1] = Grid:new({ grow = true, items = shelf, page = screen.page, min_cell_w = Theme.px(96), ratio = 1.72,
+        body[#body + 1] = Grid:new({ grow = true, items = shelf, page = screen.page, ahead = true, min_cell_w = Theme.px(96), ratio = 1.72,
             make = shelved,
             on_layout = function(_cap, pages, page) screen.pages, screen.page = pages, page end })
         body[#body + 1] = Frame.pager(screen, _("Shelf"), function(p) screen:setPage(p) end)

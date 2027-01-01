@@ -43,8 +43,8 @@ end
 -- A start straight to SolarUI home draws its first screen with LuaJIT's
 -- compiler paused: it compiles each loop the first time it runs often, and at
 -- start that costs more than running the few loops one screen needs as they
--- are. The compiler is back as soon as home is up, and after a second at the
--- latest whatever happens.
+-- are. The compiler is back as soon as home is up or a drawing has to be made
+-- (gfx/art.lua), and after a second at the latest whatever happens.
 if jit and G_reader_settings and G_reader_settings:readSetting("start_with") == START_WITH then
     jit.off()
     require("ui/uimanager"):scheduleIn(1, resumeJit)
@@ -119,7 +119,7 @@ function SolarUI:init()
     self.ui.menu:registerToMainMenu(self)
     self:onDispatcherRegisterActions()
     -- KOReader's own windows in SolarUI's style (each kind has a switch in Settings)
-    local ok, err = pcall(function() require("solarui/skin/all").install() end)
+    local ok, err = pcall(function() require("solarui/skin/all").install(self.ui.document ~= nil) end)
     if not ok then require("logger").warn("SolarUI skins:", err) end
     -- a finished book that is deleted, here or in KOReader, stays in the reading goal
     ok, err = pcall(function() require("solarui/data/finished").install() end)

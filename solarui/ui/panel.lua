@@ -8,6 +8,7 @@
 -- (bb, x, y, w, h, top, pad) that paint behind the content and over the border;
 -- top is the height of the title strip, pad the padding on the left.
 
+local Clip = require("solarui/ui/clip")
 local Element = require("solarui/ui/element")
 local Layout = require("solarui/ui/layout")
 local Art = require("solarui/gfx/art")
@@ -118,10 +119,10 @@ end
 
 -- Paint the frame, then the child inside the padding.
 function Panel:paint(bb, x, y)
-    self.x, self.y = x, y
+    self.x, self.y = Clip.place(x, y)
     self:draw(bb, x, y)
     local t, _r, _b, l = self:insets()
-    self.child:paint(bb, x + l, y + t)
+    Clip.paint(self.child, bb, x + l, y + t)
     if self.trim then self.trim(bb, x, y, self.w, self.h, self.shape == "header" and self:headerHeight() or 0, l) end
 end
 

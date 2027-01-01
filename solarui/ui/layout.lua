@@ -2,6 +2,7 @@
 -- share spare room among children marked `grow`; Overlay draws children on top
 -- of each other; Spacer is empty room.
 
+local Clip = require("solarui/ui/clip")
 local Element = require("solarui/ui/element")
 
 local Layout = {}
@@ -82,7 +83,7 @@ end
 
 -- Paint children top to bottom, placed across by `align`.
 function Column:paint(bb, x, y)
-    self.x, self.y = x, y
+    self.x, self.y = Clip.place(x, y)
     self:draw(bb, x, y)
     local pt, pr, _pb, pl = pads(self.pad)
     local inner_w = self.w - pl - pr
@@ -91,7 +92,7 @@ function Column:paint(bb, x, y)
         local cx = x + pl
         if self.align == "center" then cx = cx + math.floor((inner_w - c.w) / 2)
         elseif self.align == "end" then cx = cx + inner_w - c.w end
-        c:paint(bb, cx, cy)
+        Clip.paint(c, bb, cx, cy)
         cy = cy + c.h + (self.gap or 0)
     end
 end
@@ -168,7 +169,7 @@ end
 
 -- Paint children left to right, placed up and down by `valign`.
 function Row:paint(bb, x, y)
-    self.x, self.y = x, y
+    self.x, self.y = Clip.place(x, y)
     self:draw(bb, x, y)
     local pt, _pr, pb, pl = pads(self.pad)
     local inner_h = self.h - pt - pb
@@ -178,7 +179,7 @@ function Row:paint(bb, x, y)
         local va = self.valign or "center"
         if va == "center" then cy = cy + math.floor((inner_h - c.h) / 2)
         elseif va == "bottom" then cy = cy + inner_h - c.h end
-        c:paint(bb, cx, cy)
+        Clip.paint(c, bb, cx, cy)
         cx = cx + c.w + (self.gap or 0)
     end
 end
@@ -201,7 +202,7 @@ end
 
 -- Paint children in order; a child with `place` sits at that corner, nudged by `dx`/`dy`.
 function Overlay:paint(bb, x, y)
-    self.x, self.y = x, y
+    self.x, self.y = Clip.place(x, y)
     self:draw(bb, x, y)
     for _i, c in ipairs(self.children) do
         local cx, cy = x, y
@@ -212,7 +213,7 @@ function Overlay:paint(bb, x, y)
             if p == "c" then cx, cy = x + math.floor((self.w - c.w) / 2), y + math.floor((self.h - c.h) / 2) end
             cx, cy = cx + (c.dx or 0), cy + (c.dy or 0)
         end
-        c:paint(bb, cx, cy)
+        Clip.paint(c, bb, cx, cy)
     end
 end
 

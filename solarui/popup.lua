@@ -63,6 +63,11 @@ function Popup:box()
     return Geom:new({ x = self.ox, y = self.oy, w = self.element.w, h = self.element.h })
 end
 
+-- Can a part of the popup be painted alone (see ui/clip.lua)?
+function Popup:canPaintPart()
+    return self.element.x ~= nil
+end
+
 -- Paint the element at the top left (or on the bottom edge).
 function Popup:paintTo(bb, x, y)
     Theme.sync()

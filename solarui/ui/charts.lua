@@ -2,6 +2,7 @@
 -- a calendar heatmap. Shades come from theme roles, lightest to darkest.
 
 local Art = require("solarui/gfx/art")
+local Clip = require("solarui/ui/clip")
 local Element = require("solarui/ui/element")
 local Paint = require("solarui/gfx/paint")
 local Text = require("solarui/gfx/text")
@@ -61,7 +62,7 @@ end
 
 -- Baseline, goal line, bars and day labels.
 function Bars:paint(bb, x, y)
-    self.x, self.y = x, y
+    self.x, self.y = Clip.place(x, y)
     local th = Theme.get()
     local chart_h = self.children[1].h
     for i, c in ipairs(self.children) do

@@ -6,6 +6,7 @@ local Device = require("device")
 local Event = require("ui/event")
 local Geom = require("ui/geometry")
 local UIManager = require("ui/uimanager")
+local Ahead = require("solarui/ui/ahead")
 local Books = require("solarui/data/books")
 local Covers = require("solarui/data/covers")
 local Cutout = require("solarui/gfx/cutout")
@@ -20,6 +21,7 @@ local Stats = require("solarui/data/stats")
 local Theme = require("solarui/theme")
 local Dialog = require("solarui/ui/dialog")
 local TextInput = require("solarui/ui/textinput")
+local Clip = require("solarui/ui/clip")
 local StatusBar = require("solarui/ui/statusbar")
 local _ = require("solarui/gettext")
 
@@ -79,6 +81,7 @@ local function build()
     local s = App.current()
     if not (host and s) then return end
     built_day = os.date("%j")
+    Ahead.stop()
     Perf.measure("build", function()
         local ctx = { w = Screen:getWidth(), h = Screen:getHeight() }
         -- a screen that can say what its picture depends on is not built again while that is the same
@@ -91,6 +94,7 @@ local function build()
             host:setRoot(root)
         end
     end)
+    Ahead.start(host.root, function() return onTop() and host.overlay == nil end)
 end
 
 -- Refresh kind for a new screen: a full flash every few screens clears
@@ -168,7 +172,7 @@ function App.repaint(el, mode)
     if not (host and el.x) then return end
     -- ("ui", never "fast": the fast refresh shows only black and white, so the
     -- page's cream and greys came out as a white box round what changed)
-    UIManager:setDirty(host, mode or "ui", Host.box(el))
+    Clip.refresh(host, mode or "ui", Host.box(el))
 end
 
 -- Move an element `dx`, `dy` pixels (it must have been painted) and repaint the
@@ -178,7 +182,7 @@ function App.repaintMoved(el, dx, dy, mode)
     local old = Host.box(el)
     el.sx, el.sy = el.sx + dx, el.sy + dy
     local new = Geom:new({ x = old.x + dx, y = old.y + dy, w = old.w, h = old.h })
-    UIManager:setDirty(host, mode or "ui", old:combine(new))
+    Clip.refresh(host, mode or "ui", old:combine(new))
 end
 
 -- Show the clock change once a minute while SolarUI is on top, and the whole
@@ -496,6 +500,7 @@ end
 function App.close(quitting)
     if not host then return end
     if clock_timer then UIManager:unschedule(clock_timer); clock_timer = nil end
+    Ahead.stop()
     if not quitting then require("solarui/lazyfm").fill() end
     UIManager:close(host, "ui")
     host, stack = nil, {}
@@ -561,14 +566,13 @@ end
 -- Show a dialog built by builder(close, screen_w) over the screen.
 function App.dialog(builder)
     if not host then return end
-    local before = host:overlayBox()
-    host.fresh = host.fresh or before == nil   -- (not for one drawn again: the keys of a keyboard are typed fast)
+    local before = host:floatingBox()
+    host.fresh = host.fresh or host.overlay == nil   -- (not for one drawn again: the keys of a keyboard are typed fast)
     host.overlay = builder(App.closeDialog, Screen:getWidth())
-    host:relayout()
+    host:layoutOverlays()
     host:markRepainted()
-    -- refresh only what the old and new dialog cover
-    local box = host:overlayBox()
-    UIManager:setDirty(host, "ui", before and box:combine(before) or box)
+    -- paint and refresh only what the old and new dialog cover
+    Clip.refresh(host, "ui", host:floatingBox(before), before == nil)
 end
 
 -- The dialog showing, or nil.
@@ -580,11 +584,11 @@ end
 -- it has one, runs after).
 function App.closeDialog()
     if not (host and host.overlay) then return end
-    local box, closed = host:overlayBox(), host.overlay
+    local box, closed = host:floatingBox(), host.overlay
     host.overlay = nil
     host.fresh = true
     host:markRepainted()
-    UIManager:setDirty(host, "ui", box)
+    Clip.refresh(host, "ui", host:floatingBox(box))
     if closed.on_closed then closed.on_closed() end
 end
 
@@ -607,15 +611,17 @@ end
 -- A short notice near the bottom for two seconds.
 function App.toast(text)
     if not host then return end
+    local before = host:floatingBox()
     host.notice = Dialog.toast(text)
-    host:relayout()
-    UIManager:setDirty(host, "ui")
+    host:layoutOverlays()
+    Clip.refresh(host, "ui", host:floatingBox(before), before == nil)
     if toast_timer then UIManager:unschedule(toast_timer) end
     toast_timer = function()
         toast_timer = nil
         if host and host.notice then
+            local box = host:floatingBox()
             host.notice = nil
-            UIManager:setDirty(host, "ui")
+            Clip.refresh(host, "ui", box)
         end
     end
     UIManager:scheduleIn(2, toast_timer)
@@ -713,9 +719,9 @@ end
 -- painting: the card stays up until whatever opens next paints over it.
 function App.flash(card)
     host.overlay = card
-    host:relayout()
+    host:layoutOverlays()
     host:markRepainted()
-    UIManager:setDirty(host, "ui", host:overlayBox())
+    Clip.refresh(host, "ui", host:overlayBox(), true)
     UIManager:forceRePaint()
     host.overlay = nil
 end

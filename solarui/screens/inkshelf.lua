@@ -88,7 +88,7 @@ function InkShelfScreen:shelves()
     end
     self.listing = true
     return Grid:new({
-        grow = true, items = docs, page = self.page, fit = true, rails = true,
+        grow = true, items = docs, page = self.page, fit = true, ahead = true, rails = true,
         min_cell_w = Theme.px(self.kind == InkShelf.DRAWINGS and 150 or 130), ratio = self.kind == InkShelf.DRAWINGS and 1.15 or 1.5,
         gap = Theme.get().space.m, row_gap = Theme.get().space.l,
         make = function(doc) return self:tile(doc) end,

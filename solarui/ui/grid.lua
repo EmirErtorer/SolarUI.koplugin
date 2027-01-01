@@ -3,9 +3,11 @@
 -- Columns are fixed by `cols`, or as many as fit cells `min_cell_w` wide.
 -- With `fit` the grid picks the columns and rows that fill the box evenly:
 -- cells near `min_cell_w` wide and `ratio` times as tall, stretched a little
--- so no space is left over. One column makes it a paged list.
+-- so no space is left over. One column makes it a paged list. With `ahead` the
+-- next page is got ready while this one is looked at (ui/ahead.lua).
 
 local Art = require("solarui/gfx/art")
+local Clip = require("solarui/ui/clip")
 local Element = require("solarui/ui/element")
 local Theme = require("solarui/theme")
 
@@ -66,6 +68,7 @@ function Grid:layout(w, h)
     self.ncols = cols
     self.x_off = math.floor((self.w - cols * cell_w - gap * (cols - 1)) / 2)
     local capacity = rows * cols
+    self.capacity = capacity
     local pages = math.max(1, math.ceil(#self.items / capacity))
     self.page = math.max(1, math.min(self.page, pages))
     self.children = {}
@@ -84,7 +87,7 @@ end
 -- Paint the cells row by row, a shelf rail under each row when `rails` is
 -- set and the gap between rows has room for one.
 function Grid:paint(bb, x, y)
-    self.x, self.y = x, y
+    self.x, self.y = Clip.place(x, y)
     local rh = math.min(Theme.px(12), self.gap_y - Theme.px(3))
     if self.rails and rh >= Theme.px(6) then
         local k = Theme.px(100) / 178
@@ -95,7 +98,7 @@ function Grid:paint(bb, x, y)
     for i, el in ipairs(self.children) do
         local col = (i - 1) % self.ncols
         local row = math.floor((i - 1) / self.ncols)
-        el:paint(bb, x + self.x_off + col * (self.cell_w + self.gap_x), y + self.y_off + row * (self.cell_h + self.gap_y))
+        Clip.paint(el, bb, x + self.x_off + col * (self.cell_w + self.gap_x), y + self.y_off + row * (self.cell_h + self.gap_y))
     end
 end
 
