@@ -3,55 +3,40 @@
 -- book they have highlighted in, and lines the garden writes about the
 -- season. Each comes in a different order on each visit.
 
-local Annotations = require("solarui/data/annotations")
 local Books = require("solarui/data/books")
-local History = require("solarui/data/history")
 local Nature = require("solarui/garden/nature")
+local Passages = require("solarui/data/passages")
 local Season = require("solarui/garden/season")
 
 local Plaque = {}
 
-local MIN, MAX = 30, 220   -- letters a passage may have to fit a page of the book
+-- The longest the reader waits for books not looked at yet, in milliseconds.
+local BUDGET_MS = 250
 
--- Is this a passage rather than a heading? It has lower-case letters, and
--- they are most of its letters.
-function Plaque.readable(text)
-    local lower = select(2, text:gsub("%l", ""))
-    local upper = select(2, text:gsub("%u", ""))
-    return lower >= 15 and lower > upper * 2
+-- The highlights short enough for a page from every book in the reading
+-- history, each as the place to read it from (see `passage`).
+function Plaque.candidates(budget_ms)
+    return Passages.all(budget_ms or BUDGET_MS)
 end
 
--- What one book gives the plaque: its highlights short enough for a page,
--- { text, title, author, path, chapter, pageno, date, note, page, pos0 }
--- (page and pos0 are the place in the book, to open it there).
-local function fromBook(path)
-    local out, info = {}, nil
-    for _j, a in ipairs(Annotations.kinds(path).highlights) do
-        local n = select(2, a.text:gsub("[^\128-\191]", ""))   -- letters, not bytes
-        if n >= MIN and n <= MAX and Plaque.readable(a.text) then
-            info = info or Books.info(path)
-            out[#out + 1] = { text = a.text, title = info.title, author = info.author, path = path, chapter = a.chapter, pageno = a.pageno,
-                date = a.date, note = a.note, page = a.page, pos0 = a.pos0 }
-        end
-    end
-    return out
+-- A dealt passage in full: { text, title, author, path, chapter, pageno,
+-- date, note, page, pos0 } (page and pos0 are the place in the book, to open
+-- it there), or nil when it is no longer there.
+function Plaque.passage(q)
+    if not q or q.text then return q end
+    local a = Passages.read(q)
+    if not a then return nil end
+    local info = Books.info(a.path)
+    a.title, a.author = info.title, info.author
+    return a
 end
 
--- Each book's passages as read this session, by path: a book's reading data
--- is read once, except for the few read last, where new highlights land.
-local seen = {}
-
--- The highlights short enough for the plaque from every book in the
--- reading history.
-function Plaque.candidates()
-    local out, fresh = {}, {}
-    for _i, item in ipairs(History.recent(3)) do fresh[item.path] = true end
-    for _i, item in ipairs(History.recent(math.huge)) do
-        local path = item.path
-        if fresh[path] or not seen[path] then seen[path] = fromBook(path) end
-        for _j, q in ipairs(seen[path]) do out[#out + 1] = q end
-    end
-    return out
+-- One of the reader's highlights, chosen by the number `seed`, from the books
+-- already looked at; nil when there is none.
+function Plaque.one(seed)
+    local list = Plaque.candidates(0)
+    if #list == 0 then return nil end
+    return Plaque.passage(list[seed % #list + 1])
 end
 
 -- A list shuffled by `s` (the same seed, the same order); returns the list.

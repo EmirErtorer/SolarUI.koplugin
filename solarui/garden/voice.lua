@@ -48,6 +48,35 @@ local function roll(p, n)
     return math.floor(p.rng / 65536) % n + 1
 end
 
+-- A passage the reader highlighted, another one each day, cut at a word for lines that quote.
+local function lookQuote(ctx, p)
+    local seed = tonumber(os.date("%j", State.clock())) * 7919
+    for i = 1, #p.id do seed = (seed * 31 + p.id:byte(i)) % 1000003 end
+    local ok, q = pcall(function() return require("solarui/garden/plaque").one(seed) end)
+    if not ok then require("logger").warn("SolarUI passages:", q) end
+    if not (ok and q and q.text and q.text ~= "") then ctx.quote = false return end
+    local t = q.text
+    if #t > 110 then
+        t = require("solarui/utf8safe").clean(t:sub(1, 110))
+        t = t:gsub("%s+%S*$", "") .. "..."
+    end
+    ctx.quote, ctx.quote_title = t, q.title
+end
+
+-- The week's things outdoors: how many are done and left, and what kind the next one is.
+local function lookOutside(ctx)
+    local ok, sum = pcall(State.outsideSummary)
+    if ok and sum then
+        ctx.done, ctx.left = sum.done, sum.total - sum.done
+        ctx.next = sum.next and ({ look = "something to look at", listen = "something to listen to", ["do"] = "something to do" })[sum.next.kind] or ""
+    else
+        ctx.done, ctx.left, ctx.next = 0, 0, ""
+    end
+end
+
+-- What a context finds out only when asked.
+local LATER = { quote = lookQuote, quote_title = lookQuote, done = lookOutside, left = lookOutside, next = lookOutside }
+
 -- What is true now, for lines that ask: { hour, season, weather, level, streak,
 -- pages (read today), book (a book is open) and the numbers and names the text may use }.
 function Voice.context(p)
@@ -72,27 +101,14 @@ function Voice.context(p)
     ctx.level, ctx.total, ctx.days = p.level, Pet.pages(reading), Pet.days()
     ctx.name = State.name(p.id)
     ctx.hour_number = hour
-    -- a passage the reader highlighted, cut at a word, for lines that quote
-    local okq, q = pcall(function() return require("solarui/garden/plaque").deal(p.id .. os.date("%j", State.clock()))[1] end)
-    if okq and q and q.text and q.text ~= "" then
-        local t = q.text
-        if #t > 110 then
-            t = require("solarui/utf8safe").clean(t:sub(1, 110))
-            t = t:gsub("%s+%S*$", "") .. "..."
-        end
-        ctx.quote = t
-        ctx.quote_title = q.title
-    end
     ctx.away = math.floor((State.clock() - (p.last_open or State.clock())) / 86400)
-    -- the week's things outdoors: how many are done and left, and what kind the next one is
-    local oks, sum = pcall(State.outsideSummary)
-    if oks and sum then
-        ctx.done, ctx.left = sum.done, sum.total - sum.done
-        ctx.next = sum.next and ({ look = "something to look at", listen = "something to listen to", ["do"] = "something to do" })[sum.next.kind] or ""
-    else
-        ctx.done, ctx.left, ctx.next = 0, 0, ""
-    end
-    return ctx
+    -- (what takes reading files is only looked up when a line asks for it)
+    return setmetatable(ctx, { __index = function(t, key)
+        local look = LATER[key]
+        if not look then return nil end
+        look(t, p)
+        return rawget(t, key)
+    end })
 end
 
 -- Does a line's `when` hold now?
@@ -131,7 +147,7 @@ local function fill(text, ctx, p)
     end)
     text = text:gsub("{(%w+)}", function(k)
         local v = ctx[k]
-        if v == nil then return "" end
+        if v == nil or v == false then return "" end
         return tostring(v)
     end)
     -- (one page, not "1 pages")
@@ -146,7 +162,7 @@ local function longest(text, ctx)
         for part in (set .. "|"):gmatch("(.-)|") do if #part > #best then best = part end end
         return best
     end)
-    return (text:gsub("{(%w+)}", function(k) return ctx[k] ~= nil and tostring(ctx[k]) or "" end))
+    return (text:gsub("{(%w+)}", function(k) return ctx[k] and tostring(ctx[k]) or "" end))
 end
 
 -- A test a screen sets while it asks for lines (text -> fits), so lines that

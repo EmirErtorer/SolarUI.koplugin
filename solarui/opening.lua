@@ -23,7 +23,7 @@ local function marked(path)
     local list = {}
     for _i, a in ipairs(ok and kinds.highlights or {}) do
         local letters = select(2, a.text:gsub("[^\128-\191]", ""))
-        if letters >= 20 and letters <= 160 and require("solarui/garden/plaque").readable(a.text) then list[#list + 1] = a.text end
+        if letters >= 20 and letters <= 160 and require("solarui/data/passages").readable(a.text) then list[#list + 1] = a.text end
     end
     return #list > 0 and list[math.random(#list)] or nil
 end

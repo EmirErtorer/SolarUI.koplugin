@@ -17,6 +17,16 @@ function History.recent(n)
     return out
 end
 
+-- Every book of the history, the latest first: { path, time }. Their files are
+-- not looked for, so some may be gone.
+function History.all()
+    local out = {}
+    for _i, item in ipairs(ReadHistory.hist or {}) do
+        if item.file then out[#out + 1] = { path = item.file, time = item.time } end
+    end
+    return out
+end
+
 -- The file of the book opened last, or nil.
 function History.lastFile()
     local last = History.current()

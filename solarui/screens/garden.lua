@@ -78,7 +78,16 @@ end
 -- of this visit's order, or the one the reader moved on to.
 function Garden:quote()
     local list = self:passages()
-    return list[(self:quoteAt() - 1) % math.max(1, #list) + 1]
+    while #list > 0 do
+        local at = (self:quoteAt() - 1) % #list + 1
+        local q = Plaque.passage(list[at])
+        if q then
+            list[at] = q
+            return q
+        end
+        table.remove(list, at)   -- (its book or the highlight is gone)
+    end
+    return nil
 end
 
 -- Move the frog or the koi on to the next place of its path in the pond,

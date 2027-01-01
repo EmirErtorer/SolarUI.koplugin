@@ -1,10 +1,11 @@
 -- Looks through the library while the screen is idle: first the index of every
--- book, then the record of finished ones. Reading a big library takes an
+-- book, then the record of finished ones and the books with passages. Reading a big library takes an
 -- e-reader many seconds, so it is done in short slices with time for touches
 -- between them, never before a screen is painted.
 
 local Finished = require("solarui/data/finished")
 local Library = require("solarui/data/library")
+local Passages = require("solarui/data/passages")
 local UIManager = require("ui/uimanager")
 
 local Indexer = {}
@@ -18,7 +19,7 @@ local work              -- what is left to do, kept when the reader leaves half 
 
 -- The whole job as a function that does a little each call and gives true at the end.
 local function job(on_indexed, on_done)
-    local walk, scan
+    local walk, scan, passages
     local before = Finished.revision
     return function()
         if not scan then
@@ -29,7 +30,11 @@ local function job(on_indexed, on_done)
             end
             scan = Finished.scan(Library.all())
         end
-        if not scan() then return false end
+        if not passages then
+            if scan() then passages = Passages.scan() end
+            return false
+        end
+        if not passages() then return false end
         on_done(Finished.revision ~= before)
         return true
     end

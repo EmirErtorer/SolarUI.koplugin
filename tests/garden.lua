@@ -17,6 +17,8 @@ local Journal = require("solarui/garden/journal")
 
 local Season = require("solarui/garden/season")
 Season.set("spring")   -- the suite does not depend on the month it runs in
+local calendar = Season.calendar
+Season.calendar = function(...) return ... and calendar(...) or "spring" end
 
 local DAY, HOUR = 86400, 3600
 local now = 1700000000
@@ -292,8 +294,8 @@ do
     local hit = Layout.bookHit(1430)
     local t = Layout.at(Layout.PROPS.table, 1430)
     Kit.ok(hit.x >= t.x and hit.y >= t.y and hit.x + hit.w <= t.x + t.w and hit.y + hit.h <= t.y + t.h and hit.w >= 90, "the book on the table can be tapped inside the table")
-    local Plaque = require("solarui/garden/plaque")
-    Kit.ok(Plaque.readable("It was the best of times, it was the worst of times") and not Plaque.readable("A BIOGRAPHY BASED ON THE MOST RELIABLE TEXTS VOL"),
+    local Passages = require("solarui/data/passages")
+    Kit.ok(Passages.readable("It was the best of times, it was the worst of times") and not Passages.readable("A BIOGRAPHY BASED ON THE MOST RELIABLE TEXTS VOL"),
         "a passage is a sentence, not a heading in capitals")
 end
 
@@ -407,6 +409,56 @@ do
     State.unload()
 end
 
+-- which books hold passages: looked at once, again after the book was opened, read only when shown
+do
+    local Passages, Plaque = require("solarui/data/passages"), require("solarui/garden/plaque")
+    local Annotations, History = require("solarui/data/annotations"), require("solarui/data/history")
+    Passages.file = os.tmpname()
+    os.remove(Passages.file)
+    Passages.reset()
+    local there = require("solarui/data/library").all()[1]
+    local long = "a passage that is long enough to fill a page, number "
+    local marks = { [there] = { long .. "one", "SHORT", long .. "two" }, ["/gone/book.epub"] = { long .. "three" } }
+    local opened = { [there] = 10, ["/gone/book.epub"] = 20 }
+    local kinds, all, looks = Annotations.kinds, History.all, 0
+    Annotations.kinds = function(path)
+        looks = looks + 1
+        local out = {}
+        for _, t in ipairs(marks[path] or {}) do out[#out + 1] = { text = t, page = 1, highlight = true } end
+        return { highlights = out, notes = {}, bookmarks = {} }
+    end
+    History.all = function() return { { path = there, time = opened[there] }, { path = "/gone/book.epub", time = 20 } } end
+    Kit.ok(#Passages.all(0) == 0 and looks == 0, "without time no book is looked at")
+    local step = Passages.scan()
+    repeat until step()
+    Kit.ok(looks == 2 and #Passages.all(0) == 3, "idle time looks at them all, and headings are left out (" .. #Passages.all(0) .. ")")
+    Passages.flush(); Passages.reset()
+    looks = 0
+    Kit.ok(#Passages.all(1000) == 3 and looks == 0, "the next start knows them without looking")
+    marks[there][4] = long .. "four"
+    opened[there] = 30
+    Kit.ok(#Passages.all(1000) == 4 and looks == 1, "a book opened since is looked at again, and only that one")
+    local texts = {}
+    for _, q in ipairs(Plaque.candidates()) do local full = Plaque.passage(q); texts[#texts + 1] = full and full.title and full.text or "gone" end
+    table.sort(texts)
+    Kit.ok(table.concat(texts, ";") == table.concat({ long .. "four", long .. "one", long .. "two", "gone" }, ";"), "a dealt passage is read from its book; a deleted book gives none")
+    -- the companion quotes them
+    local Voice = require("solarui/garden/voice")
+    local quoted
+    for day = 1, 6 do
+        local clock = State.clock
+        State.clock = function() return clock() + day * 86400 end
+        local ctx = Voice.context({ id = "rose", level = 1 })
+        quoted = quoted or ctx.quote
+        State.clock = clock
+    end
+    Kit.ok(type(quoted) == "string" and quoted:find("a passage", 1, true) == 1, "the companion has a passage to quote (" .. tostring(quoted) .. ")")
+    Annotations.kinds, History.all = kinds, all
+    os.remove(Passages.file)
+    Passages.file = nil
+    Passages.reset()
+end
+
 -- the lines about the seasons in the book
 do
     local Nature, Plaque = require("solarui/garden/nature"), require("solarui/garden/plaque")
@@ -414,7 +466,7 @@ do
         Kit.ok(#Nature.LINES[season] == 12, "twelve lines for " .. season)
         for _, text in ipairs(Nature.LINES[season]) do
             local n = select(2, text:gsub("[^\128-\191]", ""))
-            Kit.ok(n >= 30 and n <= 220 and Plaque.readable(text), "a line that fits the book: " .. text:sub(1, 30))
+            Kit.ok(n >= 30 and n <= 220 and require("solarui/data/passages").readable(text), "a line that fits the book: " .. text:sub(1, 30))
         end
     end
     local candidates = Plaque.candidates
