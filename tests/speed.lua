@@ -216,4 +216,54 @@ do
     table.remove(package.loaders, 2)
 end
 
+-- damaged files of kept answers count as empty, and are written again
+do
+    local KeptFile = require("solarui/data/keptfile")
+    local path = os.tmpname()
+    for _i, text in ipairs({ "return 5", "return { broken", "", "return { books = 7 }" }) do
+        local f = io.open(path, "w")
+        f:write(text)
+        f:close()
+        local kept = KeptFile:new("test.lua", 1)
+        local books = kept:read("books", path)
+        Kit.ok(type(books) == "table" and next(books) == nil, "a damaged file counts as empty: " .. text)
+        books.a = 1
+        kept:touch()
+        kept:flush()
+        local again = KeptFile:new("test.lua", 1)
+        Kit.ok(again:read("books", path).a == 1, "and is whole again once written: " .. text)
+    end
+    os.remove(path)
+    os.remove(path .. ".old")
+end
+
+-- a cover cache that cannot be read is left alone for a while
+do
+    local Books = require("solarui/data/books")
+    local real, asked = package.loaded["bookinfomanager"], 0
+    package.loaded["bookinfomanager"] = { getBookInfo = function() asked = asked + 1; error("file is not a database") end }
+    for i = 1, 20 do Books.cached("/nowhere/" .. i .. ".epub") end
+    Kit.ok(asked == 3, "a damaged cover cache is asked three times, not " .. asked)
+    package.loaded["bookinfomanager"] = real
+end
+
+-- the full width of a grey screen in software night mode can be turned round
+do
+    local Blitbuffer = require("ffi/blitbuffer")
+    local Paint = require("solarui/gfx/paint")
+    for _i, kind in ipairs({ "TYPE_BB8", "TYPE_BBRGB32" }) do
+        local bb = Blitbuffer.new(60, 20, Blitbuffer[kind])
+        bb:fill(Blitbuffer.COLOR_WHITE)
+        bb:invert()
+        Kit.ok(pcall(Paint.invert, bb, 0, 5, 60, 10), "a full row is turned round at night, " .. kind)
+        bb:invert()
+        local right = true
+        for x = 0, 59 do
+            if bb:getPixel(x, 5):getColor8().a ~= 0 or bb:getPixel(x, 4):getColor8().a ~= 0xFF then right = false end
+        end
+        Kit.ok(right, "every pixel of it and no other, " .. kind)
+        bb:free()
+    end
+end
+
 Kit.finish("speed")

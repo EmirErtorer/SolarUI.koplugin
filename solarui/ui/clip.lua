@@ -50,8 +50,9 @@ function Clip.refresh(window, mode, region, over)
     if region.w <= 1 or region.h <= 1 then return UIManager:setDirty(window, mode, region) end
     if UIManager:getTopmostVisibleWidget() == window and not (UIManager._dirty and UIManager._dirty[window]) and window:canPaintPart() then
         window.only_floating = over
-        Clip.part(region, function(bb, x, y) window:paintTo(bb, x, y) end)
+        local ok, err = pcall(Clip.part, region, function(bb, x, y) window:paintTo(bb, x, y) end)
         window.only_floating = nil
+        if not ok then error(err, 0) end
         return UIManager:setDirty(nil, mode, region)
     end
     UIManager:setDirty(window, mode, region)

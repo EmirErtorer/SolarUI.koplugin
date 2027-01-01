@@ -3,32 +3,24 @@
 -- every folder on the page, so the answer is remembered until the folder
 -- changes on disk. Written while nothing is going on, or when KOReader closes.
 
-local DataStorage = require("datastorage")
-local LuaSettings = require("luasettings")
+local KeptFile = require("solarui/data/keptfile")
 local lfs = require("libs/libkoreader-lfs")
 
 local FolderNotes = {}
 
 FolderNotes.file = nil   -- where they are kept; a test sets another file before first use
-FolderNotes.WAIT_S = 2   -- seconds after a folder was read that the notes are written
 FolderNotes.MAX = 400    -- folders remembered
 
-local store              -- the file, opened on first use
-local changed = false    -- is there anything to write?
+local kept = KeptFile:new("solarui-folders.lua", 2)
 
 -- The notes: dir -> { mtime, count, first }.
 local function notes()
-    if not store then
-        store = LuaSettings:open(FolderNotes.file or (DataStorage:getDataDir() .. "/cache/solarui-folders.lua"))
-    end
-    return store:readSetting("folders", {})
+    return kept:read("folders", FolderNotes.file)
 end
 
 -- Write what was noted since the last time.
 function FolderNotes.flush()
-    if not changed then return end
-    changed = false
-    store:flush()
+    kept:flush()
 end
 
 -- What is known of `dir` as it is now: { count, first }. When it changed, or
@@ -44,19 +36,16 @@ function FolderNotes.get(dir, read)
     for _dir in pairs(all) do n = n + 1 end
     if n >= FolderNotes.MAX then
         all = {}   -- (folders gone for long stay in it: now and then it starts over)
-        store:saveSetting("folders", all)
+        kept.store:saveSetting("folders", all)
     end
     all[dir] = note
-    if not changed then
-        changed = true
-        require("ui/uimanager"):scheduleIn(FolderNotes.WAIT_S, FolderNotes.flush)
-    end
+    kept:touch()
     return note
 end
 
 -- Forget what was read from the file (tests).
 function FolderNotes.reset()
-    store, changed = nil, false
+    kept:reset()
 end
 
 return FolderNotes

@@ -5,32 +5,26 @@
 -- when one is shown.
 
 local Annotations = require("solarui/data/annotations")
-local DataStorage = require("datastorage")
 local History = require("solarui/data/history")
-local LuaSettings = require("luasettings")
+local KeptFile = require("solarui/data/keptfile")
 local lfs = require("libs/libkoreader-lfs")
 
 local Passages = {}
 
 Passages.file = nil     -- where the numbers are kept; a test sets another file before first use
-Passages.WAIT_S = 4     -- seconds after a look that they are written
 
 local MIN, MAX = 30, 220   -- letters a passage may have to fit a page of the book
 
-local store              -- the file, opened on first use
-local changed = false    -- is there anything to write?
+local kept = KeptFile:new("solarui-passages.lua", 4)
 
 -- The numbers: path -> { time it was last opened, passages }.
 local function notes()
-    if not store then store = LuaSettings:open(Passages.file or (DataStorage:getDataDir() .. "/cache/solarui-passages.lua")) end
-    return store:readSetting("books", {})
+    return kept:read("books", Passages.file)
 end
 
 -- Write what was noted since the last time.
 function Passages.flush()
-    if not changed then return end
-    changed = false
-    store:flush()
+    kept:flush()
 end
 
 -- Is this a passage rather than a heading? It has lower-case letters, and
@@ -55,10 +49,7 @@ end
 local function look(item)
     local n = #of(item.path)
     notes()[item.path] = { item.time, n }
-    if not changed then
-        changed = true
-        require("ui/uimanager"):scheduleIn(Passages.WAIT_S, Passages.flush)
-    end
+    kept:touch()
     return n
 end
 
@@ -103,7 +94,10 @@ function Passages.scan()
         local all, here = notes(), {}
         for _i, item in ipairs(list) do here[item.path] = true end
         for path in pairs(all) do
-            if not here[path] then all[path], changed = nil, true end
+            if not here[path] then
+                all[path] = nil
+                kept:touch()
+            end
         end
         Passages.flush()
         return true
@@ -112,7 +106,7 @@ end
 
 -- Forget what was read from the file (tests).
 function Passages.reset()
-    store, changed = nil, false
+    kept:reset()
 end
 
 return Passages

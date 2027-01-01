@@ -5,34 +5,21 @@
 -- database has not changed, and everything is added up again when rows of the
 -- remembered days changed (a sync from another device, a reset).
 
-local DataStorage = require("datastorage")
-local LuaSettings = require("luasettings")
+local KeptFile = require("solarui/data/keptfile")
 local Statsdb = require("solarui/data/statsdb")
 local lfs = require("libs/libkoreader-lfs")
 
 local Days = {}
 
 Days.file = nil     -- where they are kept; a test sets another file before first use
-Days.WAIT_S = 3     -- seconds after adding up that the result is written
 
 local VERSION = 1
 
-local store              -- the file, opened on first use
-local changed = false    -- is there anything to write?
-
--- The open file.
-local function open()
-    if not store then
-        store = LuaSettings:open(Days.file or (DataStorage:getDataDir() .. "/cache/solarui-reading.lua"))
-    end
-    return store
-end
+local file = KeptFile:new("solarui-reading.lua", 3)
 
 -- Write what was added up since the last time.
 function Days.flush()
-    if not changed then return end
-    changed = false
-    store:flush()
+    file:flush()
 end
 
 -- Noon of a "YYYY-MM-DD" date, as a time.
@@ -120,7 +107,7 @@ function Days.get()
     local now, settled = stamp()
     if not now then return nil end
     return Statsdb.query(function(conn)
-        local s = open()
+        local s = file:open(Days.file)
         local kept = s:readSetting("reading")
         local scope = Statsdb.scoped(conn)
         local cut = Statsdb.midnight(0)
@@ -141,17 +128,14 @@ function Days.get()
         local packed = pack(past)
         add(conn, past, cut, nil, scope)
         s:saveSetting("reading", { version = VERSION, scope = scope, cut = cut, marks = marks(conn, cut), stamp = settled and now or nil, past = packed, all = pack(past) })
-        if not changed then
-            changed = true
-            require("ui/uimanager"):scheduleIn(Days.WAIT_S, Days.flush)
-        end
+        file:touch()
         return past
     end)
 end
 
 -- Forget what was read from the file (tests).
 function Days.reset()
-    store, changed = nil, false
+    file:reset()
 end
 
 return Days

@@ -28,6 +28,11 @@ local NONE = {}           -- the genres of a book without any
 local MAX_TRIES = 3
 local BULK = 30   -- books not known yet from which all are read at once
 
+-- A cache that cannot be read (damaged, or held by another program) is left
+-- alone for a while after this many failures: each try opens the file again.
+local MAX_FAILS, REST_S = 3, 60
+local fails, rest_until = 0, 0
+
 -- CoverBrowser's book info cache, or nil when that plugin is off.
 local function bim()
     local ok, m = pcall(require, "bookinfomanager")
@@ -39,12 +44,14 @@ end
 -- The second value tells whether asking for the book to be read makes sense.
 function Books.cached(path, cover)
     local m = bim()
-    if not m then return nil, false end
+    if not m or (fails >= MAX_FAILS and os.time() < rest_until) then return nil, false end
     local ok, bi = pcall(m.getBookInfo, m, path, cover)
     if not ok then
+        fails, rest_until = fails + 1, os.time() + REST_S
         require("logger").warn("SolarUI: CoverBrowser's cache:", bi)
         return nil, false
     end
+    fails = 0
     return bi, true
 end
 
@@ -242,7 +249,8 @@ function Books.queue(path)
         for p in pairs(waiting) do
             files[#files + 1] = { filepath = p, cover_specs = { max_cover_w = 600, max_cover_h = 900 } }
         end
-        m:extractInBackground(files)
+        local ok, err = pcall(m.extractInBackground, m, files)
+        if not ok then require("logger").warn("SolarUI: reading books in the background:", err) end
         UIManager:scheduleIn(1, poll)
     end)
 end

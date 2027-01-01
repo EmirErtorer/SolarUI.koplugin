@@ -39,6 +39,14 @@ function Paint.view(w, h)
     view_w, view_h = w, h
 end
 
+-- Turn a rectangle's colours round. In two halves: KOReader ends in an error
+-- for the full width of a grey screen while night mode is done by software.
+function Paint.invert(bb, x, y, w, h)
+    local left = floor(w / 2)
+    bb:invertRect(x, y, left, h)
+    bb:invertRect(x + left, y, w - left, h)
+end
+
 -- Outline a rectangle with lines `t` pixels thick.
 function Paint.frame(bb, x, y, w, h, t, c)
     fill(bb, x, y, w, t, c)

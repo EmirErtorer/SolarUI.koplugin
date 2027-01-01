@@ -181,7 +181,7 @@ Host.box = box
 function Host:press(el, handler)
     if not el[handler] then return end
     local d = box(el)
-    Screen.bb:invertRect(d.x, d.y, d.w, d.h)
+    Paint.invert(Screen.bb, d.x, d.y, d.w, d.h)
     UIManager:setDirty(nil, "fast", d)
     UIManager:forceRePaint()
     self.repainted = false
