@@ -455,7 +455,6 @@ do
     Kit.ok(type(quoted) == "string" and quoted:find("a passage", 1, true) == 1, "the companion has a passage to quote (" .. tostring(quoted) .. ")")
     Annotations.kinds, History.all = kinds, all
     os.remove(Passages.file)
-    Passages.file = nil
     Passages.reset()
 end
 

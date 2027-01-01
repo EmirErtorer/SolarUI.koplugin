@@ -1,30 +1,16 @@
--- Book covers scaled to the size they are shown at, from CoverBrowser's cache.
--- Scaled covers are kept in a small most-recently-used cache so screens repaint
--- without decoding or scaling again.
+-- Book covers from CoverBrowser's cache, scaled to the size they are shown at.
+-- Nothing is kept here but which books have none: the tile a cover is shown
+-- in is kept as a finished picture (see gfx/cutout.lua).
 
+local Books = require("solarui/data/books")
 local RenderImage = require("ui/renderimage")
 local Settings = require("solarui/settings")
+local lfs = require("libs/libkoreader-lfs")
 
 local Covers = {}
 
-local MAX = 36
-local cache = {}   -- key -> { bb, used }
-local count = 0
-local tick = 0
-local generation = 0   -- goes up whenever covers are forgotten
-
--- Drop the least recently used cover.
-local function evict()
-    local oldest, oldest_key
-    for k, e in pairs(cache) do
-        if not oldest or e.used < oldest then oldest, oldest_key = e.used, k end
-    end
-    if oldest_key then
-        if cache[oldest_key].bb then cache[oldest_key].bb:free() end
-        cache[oldest_key] = nil
-        count = count - 1
-    end
-end
+local none = {}        -- path -> true: looked for and not found
+local there = {}       -- image file -> true: seen on disk
 
 -- Does a cover fill its frame, whatever its proportions? Off by default.
 function Covers.stretch()
@@ -32,9 +18,9 @@ function Covers.stretch()
 end
 
 -- `img` (freed here) scaled to fit w x h, to exactly w x h when stretching.
-local function fit(img, w, h, stretch)
+local function fit(img, w, h)
     local nw, nh = w, h
-    if not stretch then
+    if not Covers.stretch() then
         local cw, ch = img:getWidth(), img:getHeight()
         local scale = math.min(w / cw, h / ch)
         nw, nh = math.max(1, math.floor(cw * scale)), math.max(1, math.floor(ch * scale))
@@ -42,60 +28,37 @@ local function fit(img, w, h, stretch)
     return RenderImage:scaleBlitBuffer(img, nw, nh, true)
 end
 
--- Keep a scaled cover (or that there is none) under its key.
-local function keep(key, bb)
-    if count >= MAX then evict() end
-    cache[key] = { bb = bb or false, used = tick }
-    count = count + 1
-    return bb
-end
-
 -- The cover of `path` scaled to fit w x h (to exactly w x h when stretching),
--- or nil when there is none.
+-- or nil when there is none. The caller frees it.
 function Covers.get(path, w, h)
-    local stretch = Covers.stretch()
-    local key = path .. "|" .. w .. "|" .. h .. (stretch and "|stretch" or "")
-    tick = tick + 1
-    local e = cache[key]
-    if e then e.used = tick; return e.bb end
-    local Books = require("solarui/data/books")
+    if none[path] then return nil end
     local bi = Books.cached(path, true)
-    local bb
-    if bi and bi.cover_bb then
-        bb = fit(bi.cover_bb, w, h, stretch)
-    end
-    return keep(key, bb)
+    if bi and bi.cover_bb then return fit(bi.cover_bb, w, h) end
+    none[path] = true
+    return nil
 end
 
--- The picture in image file `file` (a cover a plugin keeps itself) scaled like a
--- book's, or nil. A file that is not there yet is asked for again next time.
+-- Is the image file (a cover a plugin keeps itself) there? It may come later.
+function Covers.has(file)
+    if not there[file] then there[file] = lfs.attributes(file, "mode") == "file" or nil end
+    return there[file] == true
+end
+
+-- The picture in image file `file` scaled like a book's, or nil. The caller frees it.
 function Covers.file(file, w, h)
-    local stretch = Covers.stretch()
-    local key = file .. "|" .. w .. "|" .. h .. (stretch and "|stretch" or "")
-    tick = tick + 1
-    local e = cache[key]
-    if e then e.used = tick; return e.bb end
-    if require("libs/libkoreader-lfs").attributes(file, "mode") ~= "file" then return nil end
+    if not Covers.has(file) then return nil end
     local ok, img = pcall(RenderImage.renderImageFile, RenderImage, file, false)
-    return keep(key, ok and img and fit(img, w, h, stretch) or nil)
+    return ok and img and fit(img, w, h) or nil
 end
 
--- A number that changes whenever covers were forgotten, for whoever keeps
--- pictures made from them.
-function Covers.generation()
-    return generation
+-- Was the book at `path` looked at and no cover found?
+function Covers.missing(path)
+    return none[path] == true
 end
 
--- Forget the covers of one book, or all of them.
+-- Look for the cover of one book again, or for all of them.
 function Covers.forget(path)
-    generation = generation + 1
-    for k, e in pairs(cache) do
-        if not path or k:sub(1, #path + 1) == path .. "|" then
-            if e.bb then e.bb:free() end
-            cache[k] = nil
-            count = count - 1
-        end
-    end
+    if path then none[path], there[path] = nil, nil else none, there = {}, {} end
 end
 
 return Covers

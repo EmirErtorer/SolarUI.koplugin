@@ -137,7 +137,7 @@ function Home:hero(scene, y, cur)
     local pct = math.floor(st.percent * 100 + 0.5)
     scene:group("home.cover", "Book cover", function()
         -- the cover opens the book's details; "Continue reading" opens the book
-        scene:place(Cover:new({ path = path, on_tap = function() Actions.details(path) end, on_hold = function() Actions.details(path) end }),
+        scene:place(Cover:new({ path = path, ready = true, on_tap = function() Actions.details(path) end, on_hold = function() Actions.details(path) end }),
             172, y + 118, 296, 444)
     end)
     scene:sprite("rose_cluster", CLUSTER_X, y + CLUSTER_Y, 200, 300)
@@ -199,7 +199,7 @@ function Home:shelf(scene, y, cur)
     end
     for i, p in ipairs(books) do
         scene:group("home.shelf_book_" .. i, "Shelf book " .. i, function()
-            scene:place(Cover:new({ path = p, on_tap = function() self.picked = p; App.update() end, on_hold = function() Actions.details(p) end }),
+            scene:place(Cover:new({ path = p, ready = true, on_tap = function() self.picked = p; App.update() end, on_hold = function() Actions.details(p) end }),
                 x0 + (i - 1) * step + (88 - cw) / 2, y + 54, cw, ch)
         end)
     end

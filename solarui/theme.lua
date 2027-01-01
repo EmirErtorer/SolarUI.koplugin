@@ -163,6 +163,22 @@ function Theme.get()
     return current
 end
 
+-- The look as one text (colours, sizes, letters): the same text means
+-- pictures painted in it look the same.
+function Theme.signature()
+    local t = Theme.get()
+    if not t.signature then
+        local roles = {}
+        for role in pairs(t.painted) do roles[#roles + 1] = role end
+        table.sort(roles)
+        local parts = { t.style.id or "", tostring(t.colour), tostring(t.night), tostring(t.mono), t.size.stroke,
+            Settings.get("fontset", Registry.fontSets()[1].id), tostring(Settings.get("text_scale", 1)), Screen:scaleBySize(1000), Screen:getWidth(), Screen:getHeight() }
+        for _i, role in ipairs(roles) do parts[#parts + 1] = table.concat(t.painted[role], ",") end
+        t.signature = table.concat(parts, "|")
+    end
+    return t.signature
+end
+
 -- The screen colour for a role ("ink", "accent"...); a colour passes through.
 function Theme.color(role)
     if type(role) ~= "string" then return role end

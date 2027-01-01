@@ -134,6 +134,13 @@ function SolarUI:onCloseDocument()
     require("solarui/app").bookClosed(doc and doc.file)
 end
 
+-- KOReader changed a book's details or cover: what is kept of them is not used again.
+function SolarUI:onInvalidateMetadataCache(file)
+    if not file then return end
+    require("solarui/data/books").forget(file)
+    require("solarui/app").coverChanged(file)
+end
+
 -- Close SolarUI on Exit too, or a window is left and KOReader never quits.
 function SolarUI:onExit()
     require("solarui/app").close()

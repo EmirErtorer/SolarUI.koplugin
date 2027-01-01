@@ -29,6 +29,12 @@ function Kit.boot(repo)
     local Finished = require("solarui/data/finished")
     Finished.file = (os.getenv("TMPDIR") or "/tmp") .. "/solarui-test-finished.lua"
     os.remove(Finished.file)
+    -- and what is kept between starts
+    local kept = (os.getenv("TMPDIR") or "/tmp") .. "/solarui-test-kept"
+    os.execute("rm -rf '" .. kept .. "' && mkdir -p '" .. kept .. "'")
+    require("solarui/gfx/picstore").root = kept
+    require("solarui/data/readingdays").file = kept .. "/reading.lua"
+    require("solarui/data/passages").file = kept .. "/passages.lua"
     Kit.checks, Kit.failures = 0, 0
     return Kit
 end

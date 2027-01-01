@@ -7,10 +7,12 @@ local Geom = require("ui/geometry")
 local UIManager = require("ui/uimanager")
 local Books = require("solarui/data/books")
 local Covers = require("solarui/data/covers")
+local Cutout = require("solarui/gfx/cutout")
 local Finished = require("solarui/data/finished")
 local Host = require("solarui/host")
 local Indexer = require("solarui/data/indexer")
 local Library = require("solarui/data/library")
+local Memory = require("solarui/gfx/memory")
 local Perf = require("solarui/perf")
 local Settings = require("solarui/settings")
 local Stats = require("solarui/data/stats")
@@ -249,9 +251,12 @@ function App.open(id, params)
     end
 end
 
--- A book is open over the window: hide it, so a book reload cannot flash home.
+-- A book is open over the window: hide it, so a book reload cannot flash
+-- home, and let go of the artwork while it is read.
 function App.bookOpened()
-    if host then host.invisible = true end
+    if not host then return end
+    host.invisible = true
+    Memory.restLater(function() return host == nil or host.invisible end)
 end
 
 -- Show the hidden window again if no book or file browser follows a closed book.
@@ -375,7 +380,9 @@ function App.warmGarden()
     warming = true
     local Art = require("solarui/gfx/art")
     local jobs = {}
-    for _i, it in ipairs(Art.pending(scene.items)) do jobs[#jobs + 1] = function() Art.draw_piece(it) end end
+    if not scene:ready(Screen.bb:getType()) then
+        for _i, it in ipairs(Art.pending(scene.items)) do jobs[#jobs + 1] = function() Art.draw_piece(it) end end
+    end
     for _i, job in ipairs(Scene.spriteJobs(root)) do jobs[#jobs + 1] = job end
     local function step()
         if not onTop() then
@@ -392,6 +399,7 @@ function App.warmGarden()
         end
         if ran or #jobs > 0 then return UIManager:scheduleIn(.1, step) end
         scene:prepare(Screen.bb:getType())
+        Art.dropPieces()
         warming = false
     end
     UIManager:scheduleIn(.15, step)
@@ -451,11 +459,17 @@ function App.afterShow()
         if not listening then
             listening = true
             Books.listen(function(paths)
-                for _i, p in ipairs(paths) do Covers.forget(p) end
+                for _i, p in ipairs(paths) do App.coverChanged(p) end
                 if App.isOpen() then App.update() end
             end)
         end
     end)
+end
+
+-- The cover of a book is another one: nothing drawn from it is used again.
+function App.coverChanged(path)
+    Covers.forget(path)
+    Cutout.forget(path)
 end
 
 -- Close SolarUI and show what is under it (the file browser).
@@ -465,6 +479,7 @@ function App.close()
     UIManager:close(host, "ui")
     host, stack = nil, {}
     Covers.forget()
+    Memory.release()
 end
 
 -- Go to a section of the tab bar (its screen sits right above home).
@@ -688,7 +703,7 @@ end
 function App.bookClosed(path)
     if path then
         Books.forget(path)
-        Covers.forget(path)
+        if Covers.missing(path) then App.coverChanged(path) end   -- (one may have been found since)
         noteClosed()   -- (another one still waiting)
         closed_book = path
         UIManager:nextTick(noteClosed)

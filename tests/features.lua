@@ -386,7 +386,7 @@ do
     local bb = Blitbuffer.new(100, 100, Blitbuffer.TYPE_BBRGB32)
     local c = Cover:new({ w = 44, h = 64, path = "/x/book.epub" })
     Kit.ok(pcall(c.drawFace, c, bb, 10, 10), "a colour cover is drawn inverted onto a screen of another pixel type")
-    bb:free(); img:free()
+    bb:free()   -- (the picture was freed by the cover)
     Covers.get, Theme.nightMode = get, night
     Settings.set("cover_style", style)
 end

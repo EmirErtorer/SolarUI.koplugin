@@ -19,6 +19,7 @@ local Paint = require("solarui/gfx/paint")
 local Settings = require("solarui/settings")
 local Text = require("solarui/gfx/text")
 local Theme = require("solarui/theme")
+local lfs = require("libs/libkoreader-lfs")
 local _ = require("solarui/gettext")
 
 local Cover = Element:extend({})
@@ -110,10 +111,10 @@ end
 
 -- Everything the tile's picture depends on, as one text.
 function Cover:key()
-    local has = Cover.style() ~= "card" and self:picture() and 1 or 0
-    return table.concat({ self.image or self.path or "", self.title or "", self.author or "", self.w, self.h, Cover.style(), Cover.cardArt(), Cover.effect(), tostring(self.badge),
-        tostring(self.badge_on), tostring(self.folder), tostring(self.stack), tostring(self.count), has, Covers.generation(),
-        tostring(Covers.stretch()) }, "|")
+    local source = self.image or self.path or ""
+    local has = self.image and Covers.has(self.image) and 1 or 0   -- (an image may come later)
+    return table.concat({ source, self.title or "", self.author or "", self.w, self.h, Cover.style(), Cover.cardArt(), Cover.effect(), tostring(self.badge),
+        tostring(self.badge_on), tostring(self.folder), tostring(self.stack), tostring(self.count), has, tostring(Covers.stretch()) }, "|")
 end
 
 -- The room a cover image has inside the tile's border.
@@ -122,16 +123,30 @@ function Cover:imageSize()
     return self.w - 2 * stroke, self.h - 2 * stroke
 end
 
--- The cover picture at the tile's size, or nil: the book's, or the image file `image`.
+-- The cover picture at the tile's size, or nil: the book's, or the image file
+-- `image`. The caller frees it.
 function Cover:picture()
     if self.image then return Covers.file(self.image, self:imageSize()) end
     return self.path and Covers.get(self.path, self:imageSize()) or nil
 end
 
+-- What the book's file is like now, for a tile kept on disk (`ready`: one a
+-- screen opens with), or nil.
+function Cover:tag()
+    if not (self.ready and self.path) then return nil end
+    local a = lfs.attributes(self.path)
+    return a and (a.size .. ":" .. a.modification) or nil
+end
+
+-- The tile's picture: kept, read from disk, or made now.
+function Cover:tile()
+    return Cutout.get(self:key(), self.w, self.h, "cover_shape", function(buf) return self:compose(buf) end, self.path, self:tag())
+end
+
 -- Draw the tile from its kept picture.
 function Cover:draw(bb, x, y)
     if self.w < 4 or self.h < 4 then return end
-    Art.blend(bb, Cutout.get(self:key(), self.w, self.h, "cover_shape", function(buf) return self:compose(buf) end), x, y)
+    Art.blend(bb, self:tile(), x, y)
 end
 
 -- Draw the border over a face w x h at (x, y).
@@ -140,15 +155,16 @@ local function border(bb, name, x, y, w, h)
     Art.draw(bb, name, x, y, w, h, w / k, h / k)
 end
 
--- Paint the whole tile into its own buffer and say where it shows. A folder
+-- Paint the whole tile into its own buffer and say where it shows, and
+-- whether it is only for now (no cover was found yet). A folder
 -- (stack = true) is its first book's cover with two sheets peeking out
 -- behind it and a strip along the bottom.
 function Cover:compose(buf)
     local th = Theme.get()
     local w, h = self.w, self.h
     if not self.stack then
-        self:drawFace(buf, 0, 0)
-        return { { 0, 0, w, h } }
+        local found = self:drawFace(buf, 0, 0)
+        return { { 0, 0, w, h } }, not found
     end
     local off = math.max(Theme.px(4), math.floor(w / 24))
     local fw, fh = w - 2 * off, h - 2 * off
@@ -159,15 +175,16 @@ function Cover:compose(buf)
     -- the front cover
     self.w, self.h = fw, fh
     -- (cut to its own arch first: drawn straight on, its square corners would show over the sheets)
+    local found
     local front = Cutout.make(fw, fh, "cover_shape", function(bb)
-        self:drawFace(bb, 0, 0)
+        found = self:drawFace(bb, 0, 0)
         self:drawFolderStrip(bb, 0, 0, th)
         return { { 0, 0, fw, fh } }
     end)
     Art.blend(buf, front, 0, 2 * off)
     front:free()
     self.w, self.h = w, h
-    return { { 2 * off, 0, fw, fh }, { off, off, fw, fh }, { 0, 2 * off, fw, fh } }
+    return { { 2 * off, 0, fw, fh }, { off, off, fw, fh }, { 0, 2 * off, fw, fh } }, not found
 end
 
 -- The strip along a folder's bottom edge: a folder icon and how many it holds.
@@ -183,7 +200,8 @@ function Cover:drawFolderStrip(bb, x, y, th)
 end
 
 -- Draw a cover face: image or data card (an empty slot is just its border),
--- then badge and folder icon, then the window's border over all of it.
+-- then badge and folder icon, then the window's border over all of it. True
+-- when it shows the book's own cover.
 function Cover:drawFace(bb, x, y)
     local th = Theme.get()
     local w, h = self.w, self.h
@@ -199,6 +217,7 @@ function Cover:drawFace(bb, x, y)
             if Cover.effect() ~= "none" and iw >= Theme.px(40) then Mosaic.paint(bb, img, ix, iy, iw, ih, Cover.effect())
             elseif Theme.nightMode() then invertBlit(bb, img, ix, iy, iw, ih)
             else bb:blitFrom(img, ix, iy, 0, 0, iw, ih) end
+            img:free()
             drawn = true
         end
     end
@@ -206,6 +225,7 @@ function Cover:drawFace(bb, x, y)
     if self.folder and not self.path then self:drawFolderTab(bb, x, y, th) end
     if self.badge then self:drawBadge(bb, x, y, th) end
     border(bb, "cover_border", x, y, w, h)
+    return drawn
 end
 
 -- The typeset card: pattern, then a box with title and author at the bottom.

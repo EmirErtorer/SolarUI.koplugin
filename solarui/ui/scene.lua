@@ -245,6 +245,11 @@ function Scene:prepare(btype)
     Art.prepare(self.slot, btype, self.width, self.height, self.items, self:signature(), self.fade)
 end
 
+-- Is the composed backdrop there already, in memory or on disk?
+function Scene:ready(btype)
+    return Art.ready(self.slot, btype, self.width, self.height, self:signature(), self.fade)
+end
+
 -- Draw the artwork of the elements ahead of time: a list of functions, each
 -- drawing and keeping one sprite (see Art.sprite). The scene must be laid out.
 function Scene.spriteJobs(root)
@@ -319,8 +324,10 @@ end
 -- Paint the backdrop, then the elements.
 function Scene:paint(bb, x, y)
     self.x, self.y = x, y
+    Art.slot = self.slot
     Art.layer(self.slot, bb, x, y, self.w, self.h, self.items, self:signature(), self.fade)
     for _i, c in ipairs(self.children) do c:paint(bb, x + c.sx, y + c.sy) end
+    Art.slot = nil
 end
 
 return Scene

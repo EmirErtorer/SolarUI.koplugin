@@ -322,7 +322,7 @@ function Library:cell(item, w, h, as_list)
     if self.selecting then
         return BookTile.build(p, w, h, { on_tap = open, on_hold = hold, badge = on and _("Picked") or _("Tap"), badge_on = on })
     end
-    return BookTile.build(p, w, h, { on_tap = open, on_hold = hold })
+    return BookTile.build(p, w, h, { on_tap = open, on_hold = hold, ready = self.page == 1 and not self.params.query })
 end
 
 -- Extra row above the grid (search uses it for the query field).
