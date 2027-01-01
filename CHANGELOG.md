@@ -8,6 +8,28 @@ versions marked *Prerelease* are test builds.
 
 ## [Unreleased]
 
+Much faster, lighter and steadier: this version is all about the lags, freezes and crashes you reported.
+
+### Fixed
+
+- **The screen could freeze while tapping fast.** A book opened while a notice was showing could end up under a hidden SolarUI window that took every touch, until the device was restarted. The sleep screen could land there too.
+- **Quick taps no longer open a book twice**, press something on a screen that was not drawn yet, or crash KOReader's picture viewer.
+- **Deleted books count in the reading goal** when KOReader kept their details, also those deleted before 1.1.1.
+- **The companion's quotes from your highlights** never appeared. They do.
+- **After midnight, "today" stayed yesterday** on home and in the garden until KOReader was restarted.
+- **Covers changed in KOReader or in another plugin** show their new picture.
+- **A damaged cache file** is made again by itself, and a damaged book cover cache no longer slows every screen down.
+- **Older grey screens in night mode:** pressing something as wide as the screen could crash KOReader.
+
+### Changed
+
+- **Starts much faster.** Home comes up well before KOReader's own file list would, and statistics are not added up from the beginning at every start.
+- **Home appears sooner when you leave a book**, and your progress is saved right after.
+- **Covers of new books appear within a second or two**, the page you are looking at first. They used to wait until all of them were read.
+- **The library is quick with thousands of books:** search, sorting and groups answer at once, and the next page is ready before you turn to it.
+- **Only what changed is drawn again** for a tap, a notice, a slider or the clock, so the screen flashes less.
+- **Uses much less memory**, most of all while you read.
+
 ## [1.1.2] - 2026-12-30
 
 A clear icon for every option in the Ink Away menu.
