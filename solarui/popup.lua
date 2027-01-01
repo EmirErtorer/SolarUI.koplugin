@@ -3,6 +3,10 @@
 -- press feedback, and a tap outside it calls on_outside. The drop-down menu
 -- uses it inside books.
 
+-- (the window asking for a restart after an update is often the first one: it must be the running version's)
+local running = require("solarui/update/oldcopy").instead("solarui/popup")
+if running then return running end
+
 local Device = require("device")
 local Geom = require("ui/geometry")
 local GestureRange = require("ui/gesturerange")
@@ -72,7 +76,8 @@ end
 function Popup:paintTo(bb, x, y)
     Theme.sync()
     self.element:paint(bb, x + self.ox, y + self.oy)
-    Host.painted(self)
+    -- (missing when another tool replaced the files of an older version still running)
+    if Host.painted then Host.painted(self) end
 end
 
 -- The pressed element gets the same feedback as in the SolarUI window.

@@ -98,7 +98,10 @@ function Addons.install(addon, update)
         if not update then return Unpack.install(zip, release, addon.folder, Addons.pluginsDir()) end
         local path = Addons.installedPath(addon)
         if not path then return Unpack.install(zip, release, addon.folder, Addons.pluginsDir()) end
-        return Unpack.replace(zip, release, addon.folder, path:match("^(.*)/[^/]+$"), path:match("([^/]+)$"))
+        local dir, name = path:match("^(.*)/([^/]+)$")
+        local ok, why = Unpack.replace(zip, release, addon.folder, dir, name)
+        if ok then require("solarui/update/oldcopy").use(Unpack.previous(dir, name)) end
+        return ok, why
     end
     local function run()
         step(_("1/3 Asking GitHub"))

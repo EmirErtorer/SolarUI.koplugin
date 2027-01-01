@@ -14,6 +14,7 @@
 local UIManager = require("ui/uimanager")
 local Net = require("solarui/install/net")
 local GitHub = require("solarui/install/github")
+local OldCopy = require("solarui/update/oldcopy")
 local Policy = require("solarui/update/policy")
 local Settings = require("solarui/settings")
 local Unpack = require("solarui/install/unpack")
@@ -96,6 +97,7 @@ function Updater.install(release, step, done)
             local ok, res, uerr = pcall(Unpack.replace, zip, release, Policy.SELF.folder, Addons.pluginsDir(), Updater.folder())
             os.remove(zip)
             if not (ok and res) then return finish(nil, tostring(ok and uerr or res)) end
+            OldCopy.use(Unpack.previous(Addons.pluginsDir(), Updater.folder()))
             Updater.installed = release.version
             finish(true)
             UIManager:askForRestart(string.format(_("SolarUI %s is installed. Restart KOReader to use it."), release.version))

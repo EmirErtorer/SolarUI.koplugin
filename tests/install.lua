@@ -104,4 +104,27 @@ Kit.ok(Policy.due(100000, nil, nil) and not Policy.due(100000, 99000, nil) and n
     "the daily check is due once a day, not right after a failed try")
 Kit.ok(Policy.notes("## Added\n- **Bold** [link](http://x)"):find("Added\n%- Bold link") ~= nil, "release notes read as plain lines")
 
+-- after an update the running version loads what it still needs from its own copy, not from the new one
+do
+    local OldCopy = require("solarui/update/oldcopy")
+    local lfs = require("libs/libkoreader-lfs")
+    local dir = os.tmpname()
+    os.remove(dir)
+    lfs.mkdir(dir)
+    lfs.mkdir(dir .. "/solarui")
+    local file = io.open(dir .. "/solarui/onlyold.lua", "w")
+    file:write("return 'the old one'\n")
+    file:close()
+    local before = #package.loaders
+    Kit.ok(OldCopy.instead("solarui/popup") == nil and #package.loaders == before, "nothing is done while no update waits for a restart")
+    OldCopy.use(dir)
+    Kit.ok(require("solarui/onlyold") == "the old one", "a module not loaded yet comes from the old copy")
+    Kit.ok(type(require("solarui/update/policy")) == "table", "and one that is not there from where it always did")
+    table.remove(package.loaders, 2)
+    package.loaded["solarui/onlyold"] = nil
+    os.remove(dir .. "/solarui/onlyold.lua")
+    lfs.rmdir(dir .. "/solarui")
+    lfs.rmdir(dir)
+end
+
 Kit.finish("install")
