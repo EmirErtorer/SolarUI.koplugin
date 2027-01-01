@@ -43,6 +43,7 @@ local rescan = false       -- look through the library again (SolarUI was opened
 local listening = false   -- is App watching for books read in the background?
 local update_started = false  -- the daily update check was set off this session
 local clock_timer
+local built_day            -- the day the screen was built on
 local toast_timer
 
 -- Is the window on the screen stack?
@@ -74,6 +75,7 @@ end
 local function build()
     local s = App.current()
     if not (host and s) then return end
+    built_day = os.date("%j")
     Perf.measure("build", function()
         local ctx = { w = Screen:getWidth(), h = Screen:getHeight() }
         -- a screen that can say what its picture depends on is not built again while that is the same
@@ -176,14 +178,17 @@ function App.repaintMoved(el, dx, dy, mode)
     UIManager:setDirty(host, mode or "ui", old:combine(new))
 end
 
--- Show the clock change once a minute while SolarUI is on top.
+-- Show the clock change once a minute while SolarUI is on top, and the whole
+-- screen again on a new day (what is read today and the garden's day changed).
 local function scheduleClock()
     if clock_timer then UIManager:unschedule(clock_timer) end
     clock_timer = function()
         clock_timer = nil
         if not host then return end
         local s = App.current()
-        if onTop() and s and s.clock and StatusBar.tick(s.clock) then
+        if onTop() and s and built_day ~= os.date("%j") then
+            App.update()
+        elseif onTop() and s and s.clock and StatusBar.tick(s.clock) then
             App.repaint(s.clock)
         end
         scheduleClock()

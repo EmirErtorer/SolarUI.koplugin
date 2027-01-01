@@ -9,6 +9,7 @@ local lfs = require("libs/libkoreader-lfs")
 local Statsdb = {}
 
 local cache = {}
+local cache_day   -- the day the cache was made on: "today" is another one after midnight
 
 -- Where KOReader keeps the database.
 function Statsdb.path()
@@ -48,8 +49,10 @@ function Statsdb.scoped(conn, column)
     return ids and string.format(" AND %s IN (%s)", column or "id_book", ids) or ""
 end
 
--- Remember a value (for the current scope) until the next invalidate().
+-- Remember a value (for the current scope) until the next invalidate() or the next day.
 function Statsdb.cached(key, fn)
+    local day = os.date("%Y%m%d")
+    if day ~= cache_day then cache, cache_day = {}, day end
     key = Scope.key() .. "#" .. key
     if cache[key] == nil then cache[key] = fn() or false end
     return cache[key] or nil

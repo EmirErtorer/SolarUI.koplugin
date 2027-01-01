@@ -47,14 +47,21 @@ end
 -- this year), goal (books a year, or nil), books_pending (the library has not
 -- been looked through yet, so the books are not all counted) }; replaced in tests.
 function State.source()
+    local Goal = require("solarui/data/goal")
+    local since = State.startedAt()
+    local key = table.concat({ "garden", require("solarui/data/finished").revision, tostring(since), Goal.target() }, "|")
+    return require("solarui/data/statsdb").cached(key, function() return State.readingNumbers(Goal, since) end)
+end
+
+-- The numbers of `source`, added up. (One screen asks for them many times.)
+function State.readingNumbers(Goal, since)
     local ok, r = pcall(function()
-        local Goal = require("solarui/data/goal")
         local Insights = require("solarui/data/insights")
         local pattern = Insights.pattern()
         local days = {}
         for _i, day in ipairs(Insights.days()) do days[#days + 1] = day.date end
         return { total = Insights.allTime().pages, pages = pattern and pattern.pages or {}, streak = Insights.streaks().day_best, books = #Goal.finished(),
-            days = days, year_books = State.booksSince(Goal.finishedIn(tonumber(os.date("%Y"))), State.startedAt()), goal = Goal.target(),
+            days = days, year_books = State.booksSince(Goal.finishedIn(tonumber(os.date("%Y"))), since), goal = Goal.target(),
             books_pending = not require("solarui/data/finished").ready() }
     end)
     return ok and r or { total = 0, pages = {}, streak = 0, books = 0, days = {}, year_books = 0 }
