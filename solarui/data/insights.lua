@@ -3,6 +3,7 @@
 -- milestones passed and the facts of one book. Like Stats, every result is
 -- cached until a book is read and respects the statistics scope.
 
+local ReadingDays = require("solarui/data/readingdays")
 local Statsdb = require("solarui/data/statsdb")
 
 local Insights = {}
@@ -12,26 +13,16 @@ local rows = Statsdb.rows
 -- Total hours at which a milestone ("clearance level") is reached.
 Insights.MILESTONES = { 1, 5, 10, 25, 50, 100, 250, 500, 1000, 2500, 5000, 10000 }
 
--- Noon of a "YYYY-MM-DD" date, as a time.
-local function noon(date)
-    local y, m, d = date:match("^(%d+)-(%d+)-(%d+)$")
-    return os.time({ year = tonumber(y), month = tonumber(m), day = tonumber(d), hour = 12 })
+-- Every day and hour with reading, added up (see readingdays.lua), or nil.
+local function read()
+    return Statsdb.cached("reading", ReadingDays.get)
 end
 
 -- Seconds and pages read on every day with reading, oldest first:
 -- { date = "YYYY-MM-DD", time = noon, seconds, pages }.
 function Insights.days()
-    return Statsdb.cached("allDays", function()
-        return Statsdb.query(function(conn)
-            local out = {}
-            for _i, r in ipairs(rows(conn, string.format(
-                "SELECT date(start_time,'unixepoch','localtime'), sum(duration), count(DISTINCT id_book || ':' || page) "
-                .. "FROM page_stat_data WHERE 1 = 1%s GROUP BY 1 ORDER BY 1", Statsdb.scoped(conn)))) do
-                out[#out + 1] = { date = r[1], time = noon(r[1]), seconds = tonumber(r[2]) or 0, pages = tonumber(r[3]) or 0 }
-            end
-            return out
-        end)
-    end) or {}
+    local r = read()
+    return r and r.days or {}
 end
 
 -- Totals over the days in [from, to] (times): { seconds, pages, days }.
@@ -138,22 +129,17 @@ end
 -- it began in.
 function Insights.pattern()
     return Statsdb.cached("pattern", function()
-        return Statsdb.query(function(conn)
-            local seconds, pages = {}, {}
-            for w = 1, 7 do
-                seconds[w], pages[w] = {}, {}
-                for h = 0, 23 do seconds[w][h], pages[w][h] = 0, 0 end
+        local r = read()
+        if not r then return nil end
+        local seconds, pages = {}, {}
+        for w = 1, 7 do
+            seconds[w], pages[w] = {}, {}
+            for h = 0, 23 do
+                local i = (w - 1) * 24 + h + 1
+                seconds[w][h], pages[w][h] = r.seconds[i], r.pages[i]
             end
-            for _i, r in ipairs(rows(conn, string.format(
-                "SELECT strftime('%%w', start_time,'unixepoch','localtime'), strftime('%%H', start_time,'unixepoch','localtime'), "
-                .. "sum(duration), count(DISTINCT id_book || ':' || page) FROM page_stat_data WHERE 1 = 1%s GROUP BY 1, 2",
-                Statsdb.scoped(conn)))) do
-                local w = (tonumber(r[1]) + 6) % 7 + 1   -- sunday 0 becomes the last
-                seconds[w][tonumber(r[2])] = tonumber(r[3]) or 0
-                pages[w][tonumber(r[2])] = tonumber(r[4]) or 0
-            end
-            return { seconds = seconds, pages = pages }
-        end)
+        end
+        return { seconds = seconds, pages = pages }
     end)
 end
 

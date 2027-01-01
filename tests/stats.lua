@@ -49,6 +49,8 @@ local f = io.popen("sqlite3 '" .. dir .. "/statistics.sqlite3'", "w")
 f:write(table.concat(sql, "\n"))
 f:close()
 
+local ReadingDays = require("solarui/data/readingdays")
+ReadingDays.file = dir .. "/reading.lua"
 local Insights = require("solarui/data/insights")
 local Stats = require("solarui/data/stats")
 local Scope = require("solarui/data/statsscope")
@@ -105,5 +107,53 @@ Kit.ok(in_scope and Scope.contains(a) == (a:sub(1, #parent + 1) == parent .. "/"
 Kit.ok(only.seconds == 6000 or only.seconds == all_time.seconds, "a scope counts only the books of its folders (" .. only.seconds .. ")")
 Scope.set({})
 Kit.ok(Insights.allTime().seconds == all_time.seconds, "and no scope counts them all again")
+
+-- the days remembered between starts: the same numbers as adding everything up, whatever changed
+do
+    Settings.set("stats_scope", {})
+    local function write(text) local h = io.popen("sqlite3 '" .. dir .. "/statistics.sqlite3'", "w"); h:write(text); h:close() end
+    -- everything as text, read through a new start (the file is read back) or from nothing
+    local function numbers(from_nothing)
+        ReadingDays.flush()
+        ReadingDays.reset()
+        if from_nothing then os.remove(ReadingDays.file) end
+        Stats.invalidate()
+        local out = {}
+        for _, d in ipairs(Insights.days()) do out[#out + 1] = d.date .. " " .. d.time .. " " .. d.seconds .. " " .. d.pages end
+        local grid = Insights.pattern()
+        for w = 1, 7 do for h = 0, 23 do out[#out + 1] = grid.seconds[w][h] .. "/" .. grid.pages[w][h] end end
+        return table.concat(out, ";")
+    end
+    local function same(what)
+        local kept = numbers(false)
+        Kit.ok(kept == numbers(true), what)
+        return kept
+    end
+    local first = same("the remembered days are the same as all of them added up")
+    write(string.format("INSERT INTO page_stat_data VALUES (2, 50, %d, 300, 100);", at(0, 10) + 7))
+    local second = same("with more read today")
+    Kit.ok(second ~= first, "which changes the numbers")
+    write(string.format("INSERT INTO page_stat_data VALUES (2, 60, %d, 300, 100);", at(20, 10) + 7))
+    local third = same("with a past day that came from another device")
+    Kit.ok(third ~= second, "which changes them too")
+    write("DELETE FROM page_stat_data WHERE id_book = 2;")
+    Kit.ok(same("with a book taken out of the statistics") ~= third, "and so does that")
+    -- a later day: today's rows become remembered ones
+    local midnight = require("solarui/data/statsdb").midnight
+    local Statsdb = require("solarui/data/statsdb")
+    Statsdb.midnight = function(n) return midnight(n - 1) end
+    same("the day after")
+    Statsdb.midnight = midnight
+    same("and with the clock set back")
+    -- nothing read since: the database is not asked for its rows
+    local asked = 0
+    local rows = Statsdb.rows
+    os.execute("touch -t 202601010101 '" .. dir .. "/statistics.sqlite3'")
+    numbers(false); numbers(false)
+    Statsdb.rows = function(...) asked = asked + 1; return rows(...) end
+    numbers(false)
+    Statsdb.rows = rows
+    Kit.ok(asked == 0, "nothing is asked of a database that did not change (" .. asked .. ")")
+end
 
 Kit.finish("stats")

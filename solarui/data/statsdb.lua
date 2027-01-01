@@ -10,9 +10,14 @@ local Statsdb = {}
 
 local cache = {}
 
+-- Where KOReader keeps the database.
+function Statsdb.path()
+    return DataStorage:getSettingsDir() .. "/statistics.sqlite3"
+end
+
 -- Run fn(conn) on an open connection; nil when there is no database.
 function Statsdb.query(fn)
-    local path = DataStorage:getSettingsDir() .. "/statistics.sqlite3"
+    local path = Statsdb.path()
     if not lfs.attributes(path, "mode") then return nil end
     local ok_lib, SQ3 = pcall(require, "lua-ljsqlite3/init")
     if not ok_lib then return nil end
@@ -38,6 +43,7 @@ end
 
 -- " AND <column> IN (...)" limiting a query to the scope's books, or "".
 function Statsdb.scoped(conn, column)
+    if not Scope.active() then return "" end
     local ids = Scope.ids(Statsdb.rows(conn, "SELECT id, title, md5 FROM book"))
     return ids and string.format(" AND %s IN (%s)", column or "id_book", ids) or ""
 end
